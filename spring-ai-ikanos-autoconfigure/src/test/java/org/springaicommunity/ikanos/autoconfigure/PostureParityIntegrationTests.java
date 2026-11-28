@@ -59,9 +59,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code 2025-11-25} and starts with an {@code initialize} handshake, which the server rejects.
  * Spring AI's modern client for {@code 2026-07-28} ({@code SyncModernMcpToolCallbackProvider})
  * does connect: {@link ModernMcpClientIntegrationTests} compares it with the in-JVM bridge. This
- * test keeps reading raw {@code 2026-07-28} HTTP, so the parity check does not depend on either
- * Spring AI client, then converts it exactly as {@code SyncMcpToolCallback} does: {@code McpToolUtils.createToolDefinition(name, tool)} for the
- * definition and {@code new JsonHelper().toJson(result.content())} for a successful call.
+ * test reads the remote side over raw {@code 2026-07-28} HTTP, so the parity check does not
+ * depend on either Spring AI client, and converts it exactly as {@code SyncMcpToolCallback} does:
+ * {@code McpToolUtils.createToolDefinition(name, tool)} for the definition and
+ * {@code new JsonHelper().toJson(result.content())} for a successful call.
  */
 class PostureParityIntegrationTests {
 
