@@ -51,7 +51,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ModernMcpClientIntegrationTests {
 
-	private static final McpSchema.Implementation CLIENT_INFO = McpSchema.Implementation.builder("spring-ai-ikanos-test", "1.0.0").build();
+	private static final McpSchema.Implementation CLIENT_INFO = McpSchema.Implementation
+		.builder("spring-ai-ikanos-test", "1.0.0")
+		.build();
 
 	private static final JsonHelper json = new JsonHelper();
 
@@ -134,7 +136,8 @@ class ModernMcpClientIntegrationTests {
 	/** The README's interim safeguard until the approval gate covers these tools (#9). */
 	@Test
 	void readOnlyToolFilterShouldLeaveOutDestructiveTools() {
-		Map<String, ToolCallback> readOnly = byName(builder().toolNamePrefixGenerator(McpModernToolNamePrefixGenerator.noPrefix())
+		Map<String, ToolCallback> readOnly = byName(builder()
+			.toolNamePrefixGenerator(McpModernToolNamePrefixGenerator.noPrefix())
 			.toolFilter((info, tool) -> tool.annotations() != null
 					&& Boolean.TRUE.equals(tool.annotations().readOnlyHint()))
 			.build()
