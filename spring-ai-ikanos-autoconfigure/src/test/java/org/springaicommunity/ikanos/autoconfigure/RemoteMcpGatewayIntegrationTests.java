@@ -49,7 +49,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Governed remote MCP ({@code consumes: type: mcp}, since Ikanos 1.0.0-beta8): a Spring AI 2.0
+ * Governed remote MCP ({@code consumes: type: mcp}, since Ikanos 1.0.0-beta8): a Spring AI 2.x
  * application consumes a stateless MCP {@code 2026-07-28} server through an embedded Ikanos
  * capability.
  *
@@ -63,7 +63,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * subset of its tools, loaded by {@link IkanosAutoConfiguration} and never served;</li>
  * <li><b>Spring AI</b> — a {@link ChatClient} with a scripted model calls the bridged tool.</li>
  * </ol>
- * Spring AI's own MCP client (MCP Java SDK 2.0.1, {@code 2025-11-25}) cannot connect to (2): see
+ * Spring AI's classic MCP client ({@code 2025-11-25}) cannot connect to (2): see
  * {@code PostureParityIntegrationTests#sdk2ClientHandshakeIsRefusedByIkanosServer}.
  */
 class RemoteMcpGatewayIntegrationTests {

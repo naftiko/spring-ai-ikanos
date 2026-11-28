@@ -39,7 +39,7 @@ import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * E2 — the real Spring AI 2.0 {@link ChatClient} tool loop drives a bridged Ikanos tool. A
+ * E2 — the real Spring AI 2.x {@link ChatClient} tool loop drives a bridged Ikanos tool. A
  * scripted {@link ChatModel} replaces the LLM, so the test is deterministic and needs no key.
  */
 class ChatClientToolLoopIntegrationTests {
