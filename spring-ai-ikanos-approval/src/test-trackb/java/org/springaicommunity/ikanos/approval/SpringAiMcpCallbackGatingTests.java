@@ -34,7 +34,7 @@ import static org.mockito.Mockito.verify;
 
 /**
  * Track B against the real Spring AI {@link SyncMcpToolCallback} built from the proposed
- * upstream change (a local {@code spring-ai-mcp:2.2.0-SNAPSHOT} with
+ * upstream change (a local {@code spring-ai-mcp} snapshot with
  * {@code getToolAnnotations()}).
  * Run with {@code mvn verify -Ptrackb -pl spring-ai-ikanos-approval}.
  */

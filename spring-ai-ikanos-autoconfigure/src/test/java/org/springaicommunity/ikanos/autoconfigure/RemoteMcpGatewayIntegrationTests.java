@@ -49,7 +49,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Governed remote MCP ({@code consumes: type: mcp}, since Ikanos 1.0.0-beta8): a Spring AI 2.0
+ * Governed remote MCP ({@code consumes: type: mcp}, since Ikanos 1.0.0-beta8): a Spring AI 2.x
  * application consumes a stateless MCP {@code 2026-07-28} server through an embedded Ikanos
  * capability.
  *

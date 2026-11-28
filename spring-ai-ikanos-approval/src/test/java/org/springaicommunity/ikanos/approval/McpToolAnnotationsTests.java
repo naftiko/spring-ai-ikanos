@@ -184,7 +184,7 @@ class McpToolAnnotationsTests {
 
 	}
 
-	/** Stand-in for Spring AI 2.0's SyncMcpToolCallback, which exposes no annotations. */
+	/** Stand-in for Spring AI 2.1's SyncMcpToolCallback, which exposes no annotations. */
 	public static final class LegacyRemoteMcpTool implements ToolCallback {
 
 		private final ToolDefinition definition;
