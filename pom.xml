@@ -38,12 +38,13 @@
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <spring-ai.version>2.0.2</spring-ai.version>
-        <spring-boot.version>4.1.1</spring-boot.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
+        <!-- The version Spring AI 2.1.0 is built and tested against -->
+        <spring-boot.version>4.2.0</spring-boot.version>
         <ikanos.version>1.0.0-beta10</ikanos.version>
-        <!-- Not managed by the Spring AI BOM; matches what spring-ai-mcp 2.0.2 resolves
-             (ikanos-engine 1.0.0-beta10 is built on 2.0.1 and runs on 2.1.0 unchanged) -->
-        <mcp-core.version>2.1.0</mcp-core.version>
+        <!-- Not managed by the Spring AI BOM; matches what spring-ai-mcp 2.1.0 resolves
+             (ikanos-engine 1.0.0-beta10 is built on 2.0.1 and runs on 2.2.0 unchanged) -->
+        <mcp-core.version>2.2.0</mcp-core.version>
 
         <maven-compiler-plugin.version>3.14.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.3</maven-surefire-plugin.version>
@@ -76,16 +77,6 @@
                 <groupId>io.modelcontextprotocol.sdk</groupId>
                 <artifactId>mcp-core</artifactId>
                 <version>${mcp-core.version}</version>
-            </dependency>
-            <!-- J2: Spring Boot 4.1.1 manages json-path 2.10.0, which has no Jackson 3 JSON
-                 providers; from 1.0.0-beta8 the engine's output mappings need 3.0.0. Applications
-                 must pin it too: their own Boot dependency management wins over this one.
-                 Imported BOMs are interpolated with their own properties, so a
-                 <json-path.version> property would not work here. -->
-            <dependency>
-                <groupId>com.jayway.jsonpath</groupId>
-                <artifactId>json-path</artifactId>
-                <version>3.0.0</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
