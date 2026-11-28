@@ -83,7 +83,7 @@
 
     <build>
         <plugins>
-            <!-- E5: exactly one MCP Java SDK major on the classpath, shared with Spring AI 2.0 -->
+            <!-- E5: exactly one MCP Java SDK major on the classpath, shared with Spring AI 2.x -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
@@ -106,7 +106,7 @@
                                     <includes>
                                         <include>io.modelcontextprotocol.sdk:mcp-core:[2.0.0,3.0.0)</include>
                                     </includes>
-                                    <message>spring-ai-ikanos needs MCP Java SDK 2.x (shared McpSchema with Spring AI 2.0). Upgrade ikanos-engine to a version built on mcp-core 2.x.</message>
+                                    <message>spring-ai-ikanos needs MCP Java SDK 2.x (shared McpSchema with Spring AI 2.x). Upgrade ikanos-engine to a version built on mcp-core 2.x.</message>
                                 </bannedDependencies>
                             </rules>
                         </configuration>

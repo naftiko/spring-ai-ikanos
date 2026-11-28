@@ -55,8 +55,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>
  * <strong>Why not {@code SyncMcpToolCallback}:</strong> the Ikanos server speaks only MCP
  * {@code 2026-07-28} (stateless, {@code Mcp-Method} header, protocol version in {@code _meta}),
- * while MCP Java SDK {@code 2.0.1} — used by Spring AI {@code 2.0.1} — speaks at most
+ * while Spring AI's classic MCP client (MCP Java SDK 2.x, {@code McpSyncClient}) speaks at most
  * {@code 2025-11-25} and starts with an {@code initialize} handshake, which the server rejects.
+ * Spring AI's modern client for {@code 2026-07-28} ({@code SyncModernMcpToolCallback}) is not
+ * verified against an Ikanos server yet (spring-ai-ikanos#8).
  * The remote side is therefore read over raw {@code 2026-07-28} HTTP, then converted exactly as
  * {@code SyncMcpToolCallback} does: {@code McpToolUtils.createToolDefinition(name, tool)} for the
  * definition and {@code new JsonHelper().toJson(result.content())} for a successful call.
@@ -191,9 +193,10 @@ class PostureParityIntegrationTests {
 	}
 
 	/**
-	 * Records the interop gap: the MCP Java SDK 2.0 client handshake ({@code initialize},
-	 * {@code 2025-11-25}) is refused by the Ikanos {@code 2026-07-28} server. When this starts
-	 * failing, switch E3 to {@code SyncMcpToolCallback}.
+	 * Records the interop gap: the classic MCP Java SDK 2.x client handshake ({@code initialize},
+	 * {@code 2025-11-25}) is refused by the Ikanos {@code 2026-07-28} server. The way to drop the raw
+	 * HTTP in E3 is Spring AI's modern client ({@code SyncModernMcpToolCallback}), once verified
+	 * (spring-ai-ikanos#8).
 	 */
 	@Test
 	void sdk2ClientHandshakeIsRefusedByIkanosServer() throws Exception {
