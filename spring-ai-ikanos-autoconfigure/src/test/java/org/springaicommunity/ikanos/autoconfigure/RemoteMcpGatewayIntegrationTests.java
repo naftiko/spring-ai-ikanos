@@ -64,7 +64,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <li><b>Spring AI</b> — a {@link ChatClient} with a scripted model calls the bridged tool.</li>
  * </ol>
  * Spring AI's classic MCP client ({@code 2025-11-25}) cannot connect to (2): see
- * {@code PostureParityIntegrationTests#sdk2ClientHandshakeIsRefusedByIkanosServer}.
+ * {@code PostureParityIntegrationTests#sdk2ClientHandshakeIsRefusedByIkanosServer}. Its modern
+ * client can: see {@link ModernMcpClientIntegrationTests}.
  */
 class RemoteMcpGatewayIntegrationTests {
 

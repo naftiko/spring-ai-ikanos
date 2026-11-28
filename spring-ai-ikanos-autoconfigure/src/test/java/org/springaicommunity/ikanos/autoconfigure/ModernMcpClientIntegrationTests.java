@@ -51,8 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ModernMcpClientIntegrationTests {
 
-	private static final McpSchema.Implementation CLIENT_INFO = new McpSchema.Implementation("spring-ai-ikanos-test",
-			null, "1.0.0", null, null, null);
+	private static final McpSchema.Implementation CLIENT_INFO = McpSchema.Implementation.builder("spring-ai-ikanos-test", "1.0.0").build();
 
 	private static final JsonHelper json = new JsonHelper();
 
@@ -97,10 +96,12 @@ class ModernMcpClientIntegrationTests {
 	}
 
 	private SyncModernMcpToolCallbackProvider provider(McpModernToolNamePrefixGenerator names) {
+		return builder().toolNamePrefixGenerator(names).build();
+	}
+
+	private SyncModernMcpToolCallbackProvider.Builder builder() {
 		return SyncModernMcpToolCallbackProvider.builder()
-			.connection(SyncModernMcpConnection.shared(new McpModernConnectionInfo("fleet", CLIENT_INFO), this.client))
-			.toolNamePrefixGenerator(names)
-			.build();
+			.connection(SyncModernMcpConnection.shared(new McpModernConnectionInfo("fleet", CLIENT_INFO), this.client));
 	}
 
 	private Map<String, ToolCallback> inJvmCallbacks() {
@@ -129,6 +130,18 @@ class ModernMcpClientIntegrationTests {
 				provider(McpModernToolNamePrefixGenerator.connectionPrefix()).getToolCallbacks());
 
 		assertThat(prefixed).containsOnlyKeys("fleet_list_ships", "fleet_decommission_ship");
+	}
+
+	/** The README's interim safeguard until the approval gate covers these tools (#9). */
+	@Test
+	void readOnlyToolFilterShouldLeaveOutDestructiveTools() {
+		Map<String, ToolCallback> readOnly = byName(builder().toolNamePrefixGenerator(McpModernToolNamePrefixGenerator.noPrefix())
+			.toolFilter((info, tool) -> tool.annotations() != null
+					&& Boolean.TRUE.equals(tool.annotations().readOnlyHint()))
+			.build()
+			.getToolCallbacks());
+
+		assertThat(readOnly).containsOnlyKeys("list-ships");
 	}
 
 	@Test
