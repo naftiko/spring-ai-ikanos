@@ -131,6 +131,7 @@ import org.springframework.ai.mcp.modern.client.McpModernConnectionInfo;
 import org.springframework.ai.mcp.modern.client.McpModernToolNamePrefixGenerator;
 import org.springframework.ai.mcp.modern.client.SyncModernMcpConnection;
 import org.springframework.ai.mcp.modern.client.SyncModernMcpToolCallbackProvider;
+import org.springframework.ai.tool.ToolCallbackProvider;
 
 McpSchema.Implementation clientInfo = McpSchema.Implementation.builder("my-app", "1.0.0").build();
 McpSyncClient client = McpClient.sync(HttpClientMcpTransport.builder("http://localhost:3001/mcp").build())
@@ -142,7 +143,7 @@ ToolCallbackProvider remote = SyncModernMcpToolCallbackProvider.builder()
         .build();
 ```
 
-The imports matter: `McpSchema`, `McpClient` and `McpSyncClient` also exist in the classic SDK packages, which cannot connect. Port `3001` is where [`examples/fleet`](examples/fleet) serves its MCP expose.
+The imports matter: `McpSchema`, `McpClient` and `McpSyncClient` also exist in the classic SDK packages, which cannot connect. Port `3001` is the MCP expose declared in [`examples/fleet`](examples/fleet)'s capability: serve that file with Ikanos to try it (the example itself only bridges it in-JVM).
 
 - `ModernMcpClientIntegrationTests` checks that the tool definitions and outputs are identical to the in-JVM bridge's.
 - **Tool names.** By default, Spring AI prefixes each tool name with the connection name and normalizes it: `list-ships` becomes `fleet_list_ships`. `noPrefix()` keeps the server's names, as the in-JVM bridge exposes them; tool names must then be unique across connections.

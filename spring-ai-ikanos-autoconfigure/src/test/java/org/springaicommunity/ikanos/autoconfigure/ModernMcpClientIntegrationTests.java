@@ -126,8 +126,7 @@ class ModernMcpClientIntegrationTests {
 
 	@Test
 	void modernCallbacksShouldPrefixToolNamesWithTheConnectionNameByDefault() {
-		Map<String, ToolCallback> prefixed = byName(
-				provider(McpModernToolNamePrefixGenerator.connectionPrefix()).getToolCallbacks());
+		Map<String, ToolCallback> prefixed = byName(builder().build().getToolCallbacks());
 
 		assertThat(prefixed).containsOnlyKeys("fleet_list_ships", "fleet_decommission_ship");
 	}
