@@ -34,8 +34,9 @@
     <profiles>
         <!-- Track B: gate the real Spring AI SyncMcpToolCallback once it exposes getToolAnnotations().
              Spring AI 2.1.0 does not have it. Its modern callbacks (SyncModernMcpToolCallback,
-             AsyncModernMcpToolCallback) use the separate io.modelcontextprotocol.modern schema,
-             which McpToolAnnotations does not recognize yet (spring-ai-ikanos#9).
+             AsyncModernMcpToolCallback) do not either; McpToolAnnotations would recognize a
+             getToolAnnotations() or getTool() returning the modern schema types, and until then
+             ModernMcpToolAnnotations reads them from tools/list (spring-ai-ikanos#9).
              Needs a local spring-ai-mcp snapshot built from the proposed upstream change:
                (in a spring-projects/spring-ai clone on that branch)
                mvnw install -pl mcp/common -am -DskipTests

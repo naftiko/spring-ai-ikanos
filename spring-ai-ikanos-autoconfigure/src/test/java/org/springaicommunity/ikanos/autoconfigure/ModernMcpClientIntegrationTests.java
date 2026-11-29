@@ -16,6 +16,7 @@
 
 package org.springaicommunity.ikanos.autoconfigure;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,10 @@ import org.junit.jupiter.api.Test;
 import org.springaicommunity.ikanos.FleetFixture;
 import org.springaicommunity.ikanos.IkanosCapabilityLifecycle;
 import org.springaicommunity.ikanos.IkanosToolCallbackProvider;
+import org.springaicommunity.ikanos.approval.McpToolAnnotations;
+import org.springaicommunity.ikanos.approval.ModernMcpToolAnnotations;
+import org.springaicommunity.ikanos.approval.ToolApprovalDecision;
+import org.springaicommunity.ikanos.approval.ToolApprovalGate;
 import org.springaicommunity.ikanos.approval.ToolApprovalMode;
 import org.springframework.ai.mcp.modern.client.McpModernConnectionInfo;
 import org.springframework.ai.mcp.modern.client.McpModernToolNamePrefixGenerator;
@@ -133,7 +138,7 @@ class ModernMcpClientIntegrationTests {
 		assertThat(prefixed).containsOnlyKeys("fleet_list_ships", "fleet_decommission_ship");
 	}
 
-	/** The README's interim safeguard until the approval gate covers these tools (#9). */
+	/** The README's alternative to the approval gate: keep only read-only tools. */
 	@Test
 	void readOnlyToolFilterShouldLeaveOutDestructiveTools() {
 		Map<String, ToolCallback> readOnly = byName(builder()
@@ -170,6 +175,42 @@ class ModernMcpClientIntegrationTests {
 		assertThat(remote).isEqualTo(local);
 		assertThat(remote).contains("Sea Eagle");
 		assertThat(this.fixture.requests).containsExactly("GET /ships?status=active", "GET /ships?status=active");
+	}
+
+	/** spring-ai-ikanos#9: the approval gate, with the annotations read from tools/list. */
+	@Test
+	void approvalGateShouldReviewTheDestructiveRemoteToolAndLeaveTheReadOnlyOneAlone() {
+		List<String> reviewed = new ArrayList<>();
+		List<ToolCallback> gated = ToolApprovalGate.apply(
+				McpToolAnnotations.annotateAll(List.copyOf(remoteCallbacks().values()),
+						ModernMcpToolAnnotations.byToolName(this.client)),
+				ToolApprovalMode.REQUIRE_HANDLER, request -> {
+					reviewed.add(request.toolName());
+					return ToolApprovalDecision.deny("ask first");
+				});
+		Map<String, ToolCallback> byName = byName(gated.toArray(ToolCallback[]::new));
+
+		assertThat(byName.get("decommission-ship").call("{}")).isEqualTo("Denied: ask first");
+		assertThat(byName.get("list-ships").call("{\"status\":\"active\"}")).contains("Sea Eagle");
+		assertThat(reviewed).containsExactly("decommission-ship");
+		assertThat(this.fixture.requests).containsExactly("GET /ships?status=active");
+	}
+
+	@Test
+	void approvalGateShouldMatchPrefixedToolNames() {
+		McpModernConnectionInfo info = new McpModernConnectionInfo("fleet", CLIENT_INFO);
+		McpModernToolNamePrefixGenerator names = McpModernToolNamePrefixGenerator.connectionPrefix();
+		ToolCallback[] prefixed = builder().toolNamePrefixGenerator(names).build().getToolCallbacks();
+
+		List<ToolCallback> gated = ToolApprovalGate.apply(
+				McpToolAnnotations.annotateAll(List.of(prefixed),
+						ModernMcpToolAnnotations.byToolName(this.client, tool -> names.prefixedToolName(info, tool))),
+				ToolApprovalMode.DENY_DESTRUCTIVE, null);
+
+		assertThat(byName(gated.toArray(ToolCallback[]::new)).get("fleet_decommission_ship").call("{}"))
+			.isEqualTo("Denied: " + ToolApprovalGate.DENY_DESTRUCTIVE_REASON);
+		assertThat(ToolApprovalGate.requiresApproval(byName(gated.toArray(ToolCallback[]::new)).get("fleet_list_ships")))
+			.isFalse();
 	}
 
 }
