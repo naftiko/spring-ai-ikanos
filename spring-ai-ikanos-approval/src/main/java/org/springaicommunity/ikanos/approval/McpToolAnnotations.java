@@ -20,6 +20,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import io.modelcontextprotocol.spec.McpSchema;
@@ -39,14 +40,25 @@ import org.springframework.util.Assert;
  * <p>
  * A callback is recognized when it has a public no-argument {@code getToolAnnotations()}
  * method returning {@link McpSchema.ToolAnnotations}, or else a {@code getTool()} method
- * returning {@link McpSchema.Tool}. Spring AI's MCP callbacks gain
+ * returning {@link McpSchema.Tool}, or the same from the modern schema
+ * ({@code io.modelcontextprotocol.modern.McpSchema}, MCP Java SDK 2.2+). Spring AI's MCP callbacks gain
  * {@code getToolAnnotations()} in the upstream change proposed by this project (Track B);
  * on Spring AI versions without it, {@link #adapt(ToolCallback)} returns empty and
  * {@link #adaptAll(List)} leaves such callbacks untouched, so they are not gated. The
  * lookup is reflective so this module does not depend on {@code spring-ai-mcp} or on a
  * particular Spring AI version.
+ *
+ * <p>
+ * Spring AI's modern callbacks ({@code SyncModernMcpToolCallback},
+ * {@code AsyncModernMcpToolCallback}) expose no such method. Read their server's annotations
+ * with {@link ModernMcpToolAnnotations} and pass them to
+ * {@link #annotateAll(List, Map)} instead.
  */
 public final class McpToolAnnotations {
+
+	private static final String MODERN_TOOL_ANNOTATIONS = "io.modelcontextprotocol.modern.McpSchema$ToolAnnotations";
+
+	private static final String MODERN_TOOL = "io.modelcontextprotocol.modern.McpSchema$Tool";
 
 	private McpToolAnnotations() {
 	}
@@ -67,10 +79,7 @@ public final class McpToolAnnotations {
 			return Optional.empty();
 		}
 		try {
-			Object value = accessor.invoke(callback);
-			McpSchema.@Nullable ToolAnnotations annotations = (value instanceof McpSchema.Tool tool)
-					? tool.annotations() : (McpSchema.ToolAnnotations) value;
-			return Optional.of(new AnnotatedToolCallback(callback, annotations));
+			return Optional.of(new AnnotatedToolCallback(callback, annotationsOf(accessor.invoke(callback))));
 		}
 		catch (ReflectiveOperationException | RuntimeException ex) {
 			return Optional.empty();
@@ -92,9 +101,71 @@ public final class McpToolAnnotations {
 		return List.copyOf(result);
 	}
 
+	/**
+	 * Make every callback {@link ToolAnnotationsAware}, taking the annotations of those that do
+	 * not expose them from {@code annotationsByToolName}, keyed by callback tool name. Pass only
+	 * the callbacks of the server those annotations come from: a callback whose name is not in
+	 * the map is treated as declaring no annotations, so it is gated (MCP defaults:
+	 * destructive). Order is preserved. Feed the result to {@link ToolApprovalGate#apply}.
+	 * @param callbacks the callbacks of one MCP server
+	 * @param annotationsByToolName the server's tool annotations by callback tool name, for
+	 * example from {@link ModernMcpToolAnnotations#byToolName}; values may be {@code null}
+	 * @return the callbacks, all {@link ToolAnnotationsAware}
+	 */
+	public static List<ToolCallback> annotateAll(List<? extends ToolCallback> callbacks,
+			Map<String, McpSchema.@Nullable ToolAnnotations> annotationsByToolName) {
+		Assert.notNull(callbacks, "callbacks must not be null");
+		Assert.notNull(annotationsByToolName, "annotationsByToolName must not be null");
+		List<ToolCallback> result = new ArrayList<>(callbacks.size());
+		for (ToolCallback callback : callbacks) {
+			result.add(adapt(callback).orElseGet(() -> new AnnotatedToolCallback(callback,
+					annotationsByToolName.get(callback.getToolDefinition().name()))));
+		}
+		return List.copyOf(result);
+	}
+
 	private static @Nullable Method accessor(Class<?> type) {
 		Method method = publicMethod(type, "getToolAnnotations", McpSchema.ToolAnnotations.class);
-		return (method != null) ? method : publicMethod(type, "getTool", McpSchema.Tool.class);
+		if (method == null) {
+			method = publicMethod(type, "getTool", McpSchema.Tool.class);
+		}
+		if (method == null) {
+			method = publicMethod(type, "getToolAnnotations", MODERN_TOOL_ANNOTATIONS);
+		}
+		if (method == null) {
+			method = publicMethod(type, "getTool", MODERN_TOOL);
+		}
+		return method;
+	}
+
+	/**
+	 * The annotations an accessor returns, converted to the classic type. The modern schema is
+	 * matched by class name, so it is only loaded when a callback exposes it.
+	 */
+	private static McpSchema.@Nullable ToolAnnotations annotationsOf(@Nullable Object value) {
+		if (value == null) {
+			return null;
+		}
+		if (value instanceof McpSchema.Tool tool) {
+			return tool.annotations();
+		}
+		if (value instanceof McpSchema.ToolAnnotations annotations) {
+			return annotations;
+		}
+		return ModernMcpToolAnnotations.fromModern(value);
+	}
+
+	private static @Nullable Method publicMethod(Class<?> type, String name, String returnTypeName) {
+		try {
+			Method method = type.getMethod(name);
+			if (Modifier.isStatic(method.getModifiers()) || !method.getReturnType().getName().equals(returnTypeName)) {
+				return null;
+			}
+			return method;
+		}
+		catch (NoSuchMethodException ex) {
+			return null;
+		}
 	}
 
 	private static @Nullable Method publicMethod(Class<?> type, String name, Class<?> returnType) {
