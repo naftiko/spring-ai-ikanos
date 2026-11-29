@@ -76,7 +76,7 @@ String answer = chatClient.prompt()
         .content();
 ```
 
-`IkanosCapabilityLifecycle` starts the capability's outbound HTTP clients and stops them on shutdown. It never touches server adapters.
+`IkanosCapabilityLifecycle` starts the capability's outbound HTTP clients and stops them on shutdown. It never touches server adapters. Its `close()` also releases each capability's durability store (such as the H2 file of the `local` mode): Spring calls it when the context closes, and without Spring you call it yourself.
 
 ## Behaviour
 
@@ -85,6 +85,7 @@ String answer = chatClient.prompt()
 - **Engine exceptions** are logged and replaced by a generic `Tool '<name>' failed` message, so upstream URLs or configuration never reach the model.
 - **Duplicate tool names** across capabilities fail fast. Use `exposeNamespaces(...)` or `toolNamePrefix(...)`.
 - MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, ...) are available via `IkanosToolCallback.getToolAnnotations()`.
+- **Shared with the other Ikanos bridges.** Loading, the client lifecycle, the tool catalog, tool invocation and the error handling above are `io.ikanos:ikanos-embedded`'s, so a LangChain4j bridge behaves the same; this module adapts them to Spring AI. Both bridges run the conformance cases of `ikanos-embedded-tck` (`SpringAiBridgeConformanceTests` here).
 
 ## Approval gate
 
@@ -109,7 +110,7 @@ ToolApprovalHandler toolApprovalHandler() {
 - The gate is a `ToolCallback` decorator, not a `ToolAdvisor`, so it composes with `ToolSearchToolCallingAdvisor` (`DefaultChatClient` allows only one `ToolAdvisor`).
 - It runs synchronously on the tool-calling thread. A handler that waits for a human blocks that thread.
 - Hints are authored by the capability. The gate enforces the declared classification; it does not infer one. Tools derived from flows via `ref` are gated unless they declare `readOnly` or `destructive: false`.
-- The `spring-ai-ikanos-approval` module has no Ikanos dependency. Any `ToolCallback` implementing `ToolAnnotationsAware` can be gated with `ToolApprovalGate` or `ApprovalGatedToolCallbackProvider`.
+- The `spring-ai-ikanos-approval` module does not depend on the engine: its only Ikanos dependency is `io.ikanos:ikanos-tool-approval`, which has no dependencies and holds the gating rule and the denial text shared with the other bridges. Any `ToolCallback` implementing `ToolAnnotationsAware` can be gated with `ToolApprovalGate` or `ApprovalGatedToolCallbackProvider`.
 - **Remote MCP tools.** `McpToolAnnotations.adaptAll(...)` makes any callback that exposes its MCP tool annotations through `getToolAnnotations()` (or its whole `McpSchema.Tool` through `getTool()`) gateable. Spring AI's classic `SyncMcpToolCallback`/`AsyncMcpToolCallback` do not expose them yet; we propose adding `getToolAnnotations()` upstream. `adaptAll(...)` leaves callbacks without them as they are, so they are not gated. Spring AI's modern callbacks (`SyncModernMcpToolCallback`/`AsyncModernMcpToolCallback`) expose neither, so read their server's annotations from its `tools/list` with `ModernMcpToolAnnotations` and apply them with `McpToolAnnotations.annotateAll(...)` (`client` and `remote` are from [Remote posture](#remote-posture)):
 
   ```java
@@ -174,7 +175,7 @@ To build against the engine's `main` branch, install it under any snapshot versi
 
 ```shell
 git clone https://github.com/naftiko/ikanos && cd ikanos
-mvn install -pl modules/ikanos-engine -am -DskipTests -Djacoco.skip=true -Drevision=0.0.0-engine-next-SNAPSHOT
+mvn install -pl modules/ikanos-engine,modules/ikanos-embedded,modules/ikanos-embedded-tck -am -DskipTests -Djacoco.skip=true -Drevision=0.0.0-engine-next-SNAPSHOT
 ```
 
 Then `mvn verify -Dikanos.version=0.0.0-engine-next-SNAPSHOT` here.

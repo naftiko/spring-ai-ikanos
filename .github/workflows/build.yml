@@ -43,10 +43,11 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - name: Build ikanos-engine from ${{ env.IKANOS_REF }}
+      - name: Build ikanos-engine and ikanos-embedded from ${{ env.IKANOS_REF }}
         run: |
           git clone --depth 1 --branch "$IKANOS_REF" https://github.com/naftiko/ikanos.git "$RUNNER_TEMP/ikanos"
-          mvn -B -q -f "$RUNNER_TEMP/ikanos/pom.xml" install -pl modules/ikanos-engine -am \
+          mvn -B -q -f "$RUNNER_TEMP/ikanos/pom.xml" install \
+            -pl modules/ikanos-engine,modules/ikanos-embedded,modules/ikanos-embedded-tck -am \
             -DskipTests -Djacoco.skip=true -Drevision="$IKANOS_VERSION"
 
       - name: Verify
