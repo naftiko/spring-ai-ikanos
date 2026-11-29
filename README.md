@@ -118,7 +118,7 @@ ToolApprovalHandler toolApprovalHandler() {
           ToolApprovalMode.REQUIRE_HANDLER, handler);
   ```
 
-  `annotateAll` makes every callback gateable: pass only that server's callbacks, since one whose name is not in the annotations is treated as declaring none, so it is gated. `byToolName(client)` keys the annotations by the server's tool names, as `noPrefix()` exposes them; with another prefix generator, pass the same naming: `byToolName(client, tool -> names.prefixedToolName(info, tool))`. The gate trusts what the server declares. The annotations are read when you call `byToolName`: re-read them whenever you re-read the callbacks, since a map read once only covers the tools as they were then. Two tools whose names map to the same callback name get no annotations, so that callback is gated.
+  `annotateAll` makes every callback gateable. Pass only the callbacks of the server the annotations were read from: a callback from another server whose name is in the map would take that server's hints and could run ungated. A callback whose name is not in the map is treated as declaring none, so it is gated. `byToolName(client)` keys the annotations by the server's tool names, as `noPrefix()` exposes them; with another prefix generator, pass the same naming: `byToolName(client, tool -> names.prefixedToolName(info, tool))`. The gate trusts what the server declares. The annotations are read when you call `byToolName`: re-read them whenever you re-read the callbacks, since a map read once only covers the tools as they were then. Two tools whose names map to the same callback name get no annotations, so that callback is gated.
 
 ## Remote posture
 

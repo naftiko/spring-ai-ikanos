@@ -21,6 +21,8 @@ import java.util.Map;
 
 import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,21 +34,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ModernMcpToolAnnotationsTests {
 
 	@Test
-	void toClassicShouldKeepEveryHint() {
-		McpSchema.ToolAnnotations classic = ModernMcpToolAnnotations
-			.toClassic(io.modelcontextprotocol.modern.McpSchema.ToolAnnotations.builder()
-				.title("Decommission")
-				.readOnlyHint(false)
-				.destructiveHint(true)
-				.idempotentHint(true)
-				.openWorldHint(false)
-				.build());
+	void toClassicShouldKeepTheTitle() {
+		assertThat(ModernMcpToolAnnotations
+			.toClassic(io.modelcontextprotocol.modern.McpSchema.ToolAnnotations.builder().title("Decommission").build())
+			.title()).isEqualTo("Decommission");
+	}
 
-		assertThat(classic.title()).isEqualTo("Decommission");
-		assertThat(classic.readOnlyHint()).isFalse();
-		assertThat(classic.destructiveHint()).isTrue();
-		assertThat(classic.idempotentHint()).isTrue();
-		assertThat(classic.openWorldHint()).isFalse();
+	/** One hint set at a time, so a converter swapping two hints fails. */
+	@ParameterizedTest
+	@ValueSource(strings = { "readOnly", "destructive", "idempotent", "openWorld" })
+	void toClassicShouldMapEachHintToTheSameHint(String hint) {
+		io.modelcontextprotocol.modern.McpSchema.ToolAnnotations.Builder modern = io.modelcontextprotocol.modern.McpSchema.ToolAnnotations
+			.builder();
+		switch (hint) {
+			case "readOnly" -> modern.readOnlyHint(true);
+			case "destructive" -> modern.destructiveHint(true);
+			case "idempotent" -> modern.idempotentHint(true);
+			default -> modern.openWorldHint(true);
+		}
+
+		McpSchema.ToolAnnotations classic = ModernMcpToolAnnotations.toClassic(modern.build());
+
+		assertThat(classic.readOnlyHint()).isEqualTo(hint.equals("readOnly") ? Boolean.TRUE : null);
+		assertThat(classic.destructiveHint()).isEqualTo(hint.equals("destructive") ? Boolean.TRUE : null);
+		assertThat(classic.idempotentHint()).isEqualTo(hint.equals("idempotent") ? Boolean.TRUE : null);
+		assertThat(classic.openWorldHint()).isEqualTo(hint.equals("openWorld") ? Boolean.TRUE : null);
 		assertThat(classic.returnDirect()).isNull();
 	}
 
