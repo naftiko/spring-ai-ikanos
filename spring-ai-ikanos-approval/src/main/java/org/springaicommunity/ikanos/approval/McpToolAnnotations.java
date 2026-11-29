@@ -106,11 +106,14 @@ public final class McpToolAnnotations {
 	 * not expose them from {@code annotationsByToolName}, keyed by the server's tool name. A
 	 * callback's server tool name is its public {@code getOriginalToolName()}, which Spring AI's
 	 * MCP callbacks expose, so a prefix such as {@code fleet_} does not matter; a callback
-	 * without one is looked up by its tool definition's name. Pass only the callbacks of the
-	 * server those annotations were read from: a callback from another server whose name is in
-	 * the map would take that server's hints and could run ungated. A callback whose name is not
-	 * in the map is treated as declaring no annotations, so it is gated (MCP defaults:
-	 * destructive). Order is preserved. Feed the result to {@link ToolApprovalGate#apply}.
+	 * without a usable one is looked up by its tool definition's name, so pass the callbacks
+	 * before wrapping them in a decorator that does not delegate {@code getOriginalToolName()}:
+	 * with a prefix, the decorator's exposed name usually misses the map and the tool is gated.
+	 * Pass only the callbacks of the server those annotations were read from: a callback from
+	 * another server whose server tool name is in the map would take that server's hints and
+	 * could run ungated. A callback whose server tool name is not in the map is treated as
+	 * declaring no annotations, so it is gated (MCP defaults: destructive). Order is preserved.
+	 * Feed the result to {@link ToolApprovalGate#apply}.
 	 * @param callbacks the callbacks of one MCP server
 	 * @param annotationsByToolName the server's tool annotations by the server's tool name, for
 	 * example from {@link ModernMcpToolAnnotations#byToolName}; values may be {@code null}
@@ -133,17 +136,16 @@ public final class McpToolAnnotations {
 	 * callback has that public method returning a string, otherwise the tool definition's name.
 	 */
 	private static String serverToolName(ToolCallback callback) {
-		try {
-			Method method = callback.getClass().getMethod("getOriginalToolName");
-			if (!Modifier.isStatic(method.getModifiers()) && method.getReturnType() == String.class) {
-				Object name = method.invoke(callback);
-				if (name instanceof String original && !original.isEmpty()) {
+		Method method = publicMethod(callback.getClass(), "getOriginalToolName", String.class);
+		if (method != null) {
+			try {
+				if (method.invoke(callback) instanceof String original && !original.isEmpty()) {
 					return original;
 				}
 			}
-		}
-		catch (ReflectiveOperationException | RuntimeException ex) {
-			// no usable accessor: fall through to the definition's name
+			catch (ReflectiveOperationException | RuntimeException ex) {
+				// no usable accessor: fall through to the definition's name
+			}
 		}
 		return callback.getToolDefinition().name();
 	}
