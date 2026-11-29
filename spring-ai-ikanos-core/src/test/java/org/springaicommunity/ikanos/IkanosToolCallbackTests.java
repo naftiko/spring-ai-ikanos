@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * U1 — callback contract, with the engine replaced by a {@link ToolInvoker} stub.
+ * U1 — callback contract, with the engine replaced by a {@link io.ikanos.embedded.ToolInvoker} stub.
  */
 class IkanosToolCallbackTests {
 
