@@ -16,6 +16,7 @@
 
 package org.springaicommunity.ikanos.approval;
 
+import java.util.List;
 import java.util.Map;
 
 import io.modelcontextprotocol.spec.McpSchema;
@@ -41,7 +42,39 @@ class ModernMcpToolAnnotationsTests {
 				.openWorldHint(false)
 				.build());
 
-		assertThat(classic).isEqualTo(new McpSchema.ToolAnnotations("Decommission", false, true, true, false, null));
+		assertThat(classic.title()).isEqualTo("Decommission");
+		assertThat(classic.readOnlyHint()).isFalse();
+		assertThat(classic.destructiveHint()).isTrue();
+		assertThat(classic.idempotentHint()).isTrue();
+		assertThat(classic.openWorldHint()).isFalse();
+		assertThat(classic.returnDirect()).isNull();
+	}
+
+	@Test
+	void indexShouldKeyAnnotationsByTheGivenName() {
+		Map<String, McpSchema.ToolAnnotations> index = ModernMcpToolAnnotations
+			.index(List.of(tool("list-ships", true), tool("decommission-ship", false)), t -> "fleet_" + t.name());
+
+		assertThat(index).containsOnlyKeys("fleet_list-ships", "fleet_decommission-ship");
+		assertThat(index.get("fleet_list-ships").readOnlyHint()).isTrue();
+	}
+
+	@Test
+	void indexShouldGiveNoAnnotationsToANameTwoToolsShare() {
+		Map<String, McpSchema.ToolAnnotations> index = ModernMcpToolAnnotations
+			.index(List.of(tool("delete-x", true), tool("delete_x", false)), t -> t.name().replace('-', '_'));
+
+		assertThat(index).containsKey("delete_x");
+		assertThat(index.get("delete_x")).as("neither tool's hints can be trusted for the shared name").isNull();
+	}
+
+	private static io.modelcontextprotocol.modern.McpSchema.Tool tool(String name, boolean readOnly) {
+		return io.modelcontextprotocol.modern.McpSchema.Tool.builder(name, Map.of())
+			.annotations(io.modelcontextprotocol.modern.McpSchema.ToolAnnotations.builder()
+				.readOnlyHint(readOnly)
+				.destructiveHint(!readOnly)
+				.build())
+			.build();
 	}
 
 	@Test
