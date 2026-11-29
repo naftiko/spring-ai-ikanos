@@ -19,15 +19,13 @@ package org.springaicommunity.ikanos;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
 import io.ikanos.Capability;
+import io.ikanos.embedded.EmbeddedCapabilities;
 
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourcePatternResolver;
@@ -40,9 +38,9 @@ import org.springframework.util.Assert;
  * <p>
  * Capabilities are built, never started. YAML is only ever parsed by the engine itself, so the
  * bridge does not depend on the Jackson major the engine uses. Filesystem resources are loaded
- * with {@code Capability.Builder.loadFromFile} so that relative {@code import} paths resolve;
- * other resources (e.g. inside a jar) are copied to a temporary file first, in which case
- * relative imports cannot resolve.
+ * from their file so that relative {@code import} paths resolve; other resources (e.g. inside a
+ * jar) are copied to a temporary directory first, deleted after the load, in which case relative
+ * imports cannot resolve. Parsing is {@link EmbeddedCapabilities#load}'s.
  */
 public final class IkanosCapabilityLoader {
 
@@ -94,34 +92,15 @@ public final class IkanosCapabilityLoader {
 
 	private Capability load(Resource resource) {
 		try {
-			Capability.Builder builder = Capability.builder().telemetry(this.telemetry);
 			if (resource.isFile()) {
-				builder.loadFromFile(resource.getFile().toPath());
+				return EmbeddedCapabilities.load(resource.getFile().toPath(), this.telemetry);
 			}
-			else {
-				loadFromStream(builder, resource);
+			try (InputStream in = resource.getInputStream()) {
+				return EmbeddedCapabilities.load(in, this.telemetry);
 			}
-			return builder.build();
 		}
 		catch (IOException | RuntimeException ex) {
 			throw new IllegalStateException("Failed to load Ikanos capability from " + resource.getDescription(), ex);
-		}
-	}
-
-	/**
-	 * The engine only parses from the classpath (relative to its own class loader) or from a
-	 * file. A temporary copy keeps parsing inside the engine for any other resource.
-	 */
-	private static void loadFromStream(Capability.Builder builder, Resource resource) throws IOException {
-		Path tmp = Files.createTempFile("ikanos-capability-", ".yml");
-		try {
-			try (InputStream in = resource.getInputStream()) {
-				Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
-			}
-			builder.loadFromFile(tmp);
-		}
-		finally {
-			Files.deleteIfExists(tmp);
 		}
 	}
 

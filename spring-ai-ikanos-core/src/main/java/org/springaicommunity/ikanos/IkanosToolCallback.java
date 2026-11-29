@@ -18,9 +18,10 @@ package org.springaicommunity.ikanos;
 
 import java.util.Map;
 
+import io.ikanos.embedded.EmbeddedTool;
+import io.ikanos.embedded.ToolInvoker;
+import io.ikanos.embedded.ToolOutcome;
 import io.modelcontextprotocol.spec.McpSchema;
-import org.apache.commons.logging.Log;
-import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 import org.springaicommunity.ikanos.approval.ToolAnnotationsAware;
 
@@ -39,18 +40,20 @@ import org.springframework.util.StringUtils;
  * no MCP server, port or transport involved.
  *
  * <p>
+ * The tool is an {@link EmbeddedTool}: running it, and keeping engine failures away from the
+ * model, is the shared {@code ikanos-embedded} layer's job. This class adapts it to Spring AI.
  * The tool definition is produced by {@link McpToolUtils#createToolDefinition}, and a successful
  * result is serialized exactly like {@code SyncMcpToolCallback} does ({@code toJson(content)}),
  * so the model sees the same tool whether it is bridged in-JVM or consumed from a remote Ikanos
  * MCP server.
  *
  * <p>
- * Error handling:
+ * Error handling, from the tool's {@link ToolOutcome}:
  * <ul>
  * <li>a result with {@code isError = true} becomes a {@link ToolExecutionException} carrying the
  * capability-authored content, as in {@code SyncMcpToolCallback};</li>
- * <li>an unexpected engine exception is logged and replaced by a generic message, so upstream
- * URLs or resolved configuration never reach the model.</li>
+ * <li>an engine failure is logged by the embedded tool and replaced by a generic message, so
+ * upstream URLs or resolved configuration never reach the model.</li>
  * </ul>
  *
  * <p>
@@ -59,32 +62,42 @@ import org.springframework.util.StringUtils;
  */
 public final class IkanosToolCallback implements ToolCallback, ToolAnnotationsAware {
 
-	private static final Log logger = LogFactory.getLog(IkanosToolCallback.class);
-
 	private static final JsonHelper json = new JsonHelper();
 
-	private final ToolInvoker invoker;
-
-	private final McpSchema.Tool tool;
+	private final EmbeddedTool tool;
 
 	private final ToolDefinition definition;
 
 	private final ToolMetadata metadata = ToolMetadata.builder().build();
 
 	/**
-	 * Create a callback.
+	 * Create a callback for a tool of the embedded catalog.
+	 * @param tool the embedded tool; its exposed name is the name shown to the model, and the
+	 * engine is always called with the name the capability declares
+	 */
+	public IkanosToolCallback(EmbeddedTool tool) {
+		Assert.notNull(tool, "tool must not be null");
+		this.tool = tool;
+		this.definition = McpToolUtils.createToolDefinition(tool.exposedName(), tool.mcpTool());
+	}
+
+	/**
+	 * Create a callback from a tool and the invoker that runs it, outside a catalog (for
+	 * example with a stub invoker). The tool belongs to no MCP namespace.
 	 * @param invoker executes the tool in-heap
 	 * @param tool the Ikanos tool as advertised by the capability
 	 * @param exposedName the name shown to the model (possibly prefixed); the engine is always
 	 * called with {@code tool.name()}
 	 */
 	public IkanosToolCallback(ToolInvoker invoker, McpSchema.Tool tool, String exposedName) {
+		this(embeddedTool(invoker, tool, exposedName));
+	}
+
+	private static EmbeddedTool embeddedTool(ToolInvoker invoker, McpSchema.Tool tool, String exposedName) {
 		Assert.notNull(invoker, "invoker must not be null");
 		Assert.notNull(tool, "tool must not be null");
 		Assert.hasText(exposedName, "exposedName must not be empty");
-		this.invoker = invoker;
-		this.tool = tool;
-		this.definition = McpToolUtils.createToolDefinition(exposedName, tool);
+		return new EmbeddedTool("", tool, exposedName, invoker);
 	}
 
 	@Override
@@ -102,7 +115,7 @@ public final class IkanosToolCallback implements ToolCallback, ToolAnnotationsAw
 	 * @return the wrapped tool
 	 */
 	public McpSchema.Tool getTool() {
-		return this.tool;
+		return this.tool.mcpTool();
 	}
 
 	/**
@@ -111,7 +124,7 @@ public final class IkanosToolCallback implements ToolCallback, ToolAnnotationsAw
 	 */
 	@Override
 	public McpSchema.@Nullable ToolAnnotations getToolAnnotations() {
-		return this.tool.annotations();
+		return this.tool.mcpTool().annotations();
 	}
 
 	@Override
@@ -123,25 +136,13 @@ public final class IkanosToolCallback implements ToolCallback, ToolAnnotationsAw
 	public String call(String toolInput, @Nullable ToolContext toolContext) {
 		Map<String, Object> arguments = StringUtils.hasText(toolInput) ? json.fromJsonToMap(toolInput) : Map.of();
 
-		McpSchema.CallToolResult result;
-		try {
-			result = this.invoker.invoke(this.tool.name(), arguments);
-		}
-		catch (Exception ex) {
-			logger.warn("Ikanos tool '" + this.tool.name() + "' failed", ex);
-			throw new ToolExecutionException(this.definition,
-					new IllegalStateException("Tool '" + this.tool.name() + "' failed"));
-		}
-
-		if (result == null) {
-			throw new ToolExecutionException(this.definition,
-					new IllegalStateException("Tool '" + this.tool.name() + "' returned no result"));
-		}
-		if (Boolean.TRUE.equals(result.isError())) {
-			throw new ToolExecutionException(this.definition,
-					new IllegalStateException("Error calling tool: " + result.content()));
-		}
-		return json.toJson(result.content());
+		return switch (this.tool.call(arguments)) {
+			case ToolOutcome.Success success -> json.toJson(success.result().content());
+			case ToolOutcome.VisibleError error -> throw new ToolExecutionException(this.definition,
+					new IllegalStateException("Error calling tool: " + error.result().content()));
+			case ToolOutcome.Failure failure ->
+				throw new ToolExecutionException(this.definition, new IllegalStateException(failure.message()));
+		};
 	}
 
 	@Override
