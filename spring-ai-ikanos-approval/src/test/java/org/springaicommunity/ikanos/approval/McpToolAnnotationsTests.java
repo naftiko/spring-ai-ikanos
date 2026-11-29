@@ -148,6 +148,43 @@ class McpToolAnnotationsTests {
 	}
 
 	@Test
+	void annotateAllLooksUpByTheOriginalToolNameWhenTheCallbackHasOne() {
+		ToolCallback delete = new PrefixedMcpTool("deleteFile");
+		ToolCallback read = new PrefixedMcpTool("readFile");
+		Map<String, McpSchema.@Nullable ToolAnnotations> annotations = Map.of("readFile",
+				McpSchema.ToolAnnotations.builder().readOnlyHint(true).build(), "deleteFile",
+				McpSchema.ToolAnnotations.builder().destructiveHint(true).build());
+
+		List<ToolCallback> annotated = McpToolAnnotations.annotateAll(List.of(delete, read), annotations);
+
+		assertThat(delete.getToolDefinition().name()).isEqualTo("fleet_deleteFile");
+		assertThat(ToolApprovalGate.requiresApproval(annotated.get(0))).isTrue();
+		assertThat(ToolApprovalGate.requiresApproval(annotated.get(1))).isFalse();
+	}
+
+	@Test
+	void annotateAllGatesACallbackWhoseOriginalNameIsNotInTheMap() {
+		ToolCallback unknown = new PrefixedMcpTool("moveFile");
+
+		List<ToolCallback> annotated = McpToolAnnotations.annotateAll(List.of(unknown),
+				Map.of("fleet_moveFile", McpSchema.ToolAnnotations.builder().readOnlyHint(true).build()));
+
+		assertThat(ToolApprovalGate.requiresApproval(annotated.get(0)))
+			.as("the prefixed name is not the server's name")
+			.isTrue();
+	}
+
+	@Test
+	void annotateAllFallsBackToTheDefinitionNameWithoutAnOriginalToolName() {
+		ToolCallback read = new LegacyRemoteMcpTool("readFile");
+
+		List<ToolCallback> annotated = McpToolAnnotations.annotateAll(List.of(read),
+				Map.of("readFile", McpSchema.ToolAnnotations.builder().readOnlyHint(true).build()));
+
+		assertThat(ToolApprovalGate.requiresApproval(annotated.get(0))).isFalse();
+	}
+
+	@Test
 	void annotateAllPrefersAnnotationsTheCallbackExposes() {
 		McpSchema.ToolAnnotations own = McpSchema.ToolAnnotations.builder().readOnlyHint(true).build();
 		RemoteMcpTool remote = new RemoteMcpTool(tool("readFile", own));
@@ -290,6 +327,35 @@ class McpToolAnnotationsTests {
 		@Override
 		public ToolDefinition getToolDefinition() {
 			return ToolDefinition.builder().name(this.tool.name()).description("").inputSchema("{}").build();
+		}
+
+		@Override
+		public String call(String toolInput) {
+			return "ran";
+		}
+
+	}
+
+	/** Stand-in for a Spring AI MCP callback whose tool name carries a connection prefix. */
+	public static final class PrefixedMcpTool implements ToolCallback {
+
+		private final String originalName;
+
+		PrefixedMcpTool(String originalName) {
+			this.originalName = originalName;
+		}
+
+		public String getOriginalToolName() {
+			return this.originalName;
+		}
+
+		@Override
+		public ToolDefinition getToolDefinition() {
+			return ToolDefinition.builder()
+				.name("fleet_" + this.originalName)
+				.description("")
+				.inputSchema("{}")
+				.build();
 		}
 
 		@Override

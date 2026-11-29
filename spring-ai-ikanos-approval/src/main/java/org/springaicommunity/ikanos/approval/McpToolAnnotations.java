@@ -103,13 +103,16 @@ public final class McpToolAnnotations {
 
 	/**
 	 * Make every callback {@link ToolAnnotationsAware}, taking the annotations of those that do
-	 * not expose them from {@code annotationsByToolName}, keyed by callback tool name. Pass only
-	 * the callbacks of the server those annotations were read from: a callback from another
-	 * server whose name is in the map would take that server's hints and could run ungated. A
-	 * callback whose name is not in the map is treated as declaring no annotations, so it is
-	 * gated (MCP defaults: destructive). Order is preserved. Feed the result to {@link ToolApprovalGate#apply}.
+	 * not expose them from {@code annotationsByToolName}, keyed by the server's tool name. A
+	 * callback's server tool name is its public {@code getOriginalToolName()}, which Spring AI's
+	 * MCP callbacks expose, so a prefix such as {@code fleet_} does not matter; a callback
+	 * without one is looked up by its tool definition's name. Pass only the callbacks of the
+	 * server those annotations were read from: a callback from another server whose name is in
+	 * the map would take that server's hints and could run ungated. A callback whose name is not
+	 * in the map is treated as declaring no annotations, so it is gated (MCP defaults:
+	 * destructive). Order is preserved. Feed the result to {@link ToolApprovalGate#apply}.
 	 * @param callbacks the callbacks of one MCP server
-	 * @param annotationsByToolName the server's tool annotations by callback tool name, for
+	 * @param annotationsByToolName the server's tool annotations by the server's tool name, for
 	 * example from {@link ModernMcpToolAnnotations#byToolName}; values may be {@code null}
 	 * @return the callbacks, all {@link ToolAnnotationsAware}
 	 */
@@ -120,9 +123,29 @@ public final class McpToolAnnotations {
 		List<ToolCallback> result = new ArrayList<>(callbacks.size());
 		for (ToolCallback callback : callbacks) {
 			result.add(adapt(callback).orElseGet(() -> new AnnotatedToolCallback(callback,
-					annotationsByToolName.get(callback.getToolDefinition().name()))));
+					annotationsByToolName.get(serverToolName(callback)))));
 		}
 		return List.copyOf(result);
+	}
+
+	/**
+	 * The name the callback's tool has on its MCP server: {@code getOriginalToolName()} when the
+	 * callback has that public method returning a string, otherwise the tool definition's name.
+	 */
+	private static String serverToolName(ToolCallback callback) {
+		try {
+			Method method = callback.getClass().getMethod("getOriginalToolName");
+			if (!Modifier.isStatic(method.getModifiers()) && method.getReturnType() == String.class) {
+				Object name = method.invoke(callback);
+				if (name instanceof String original && !original.isEmpty()) {
+					return original;
+				}
+			}
+		}
+		catch (ReflectiveOperationException | RuntimeException ex) {
+			// no usable accessor: fall through to the definition's name
+		}
+		return callback.getToolDefinition().name();
 	}
 
 	private static @Nullable Method accessor(Class<?> type) {
