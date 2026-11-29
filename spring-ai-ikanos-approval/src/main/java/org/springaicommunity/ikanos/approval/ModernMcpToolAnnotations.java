@@ -17,6 +17,7 @@
 package org.springaicommunity.ikanos.approval;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -49,13 +50,16 @@ import org.springframework.util.Assert;
  * the same naming to {@link #byToolName(McpSyncClient, Function)}.
  *
  * <p>
+ * The annotations are read when you call {@link #byToolName}. Spring AI's provider re-lists the
+ * server's tools over time, so re-read them whenever you re-read the callbacks: a map read once
+ * only covers the tools as they were then. A tool added since is gated, as it is not in the
+ * map; a tool whose annotations changed keeps the old ones.
+ *
+ * <p>
  * This class needs MCP Java SDK 2.2 or later, the first with the modern client. It is only
  * loaded when called, so the rest of this module still works with an earlier 2.x.
  */
 public final class ModernMcpToolAnnotations {
-
-	/** Bound on {@code tools/list} pages, against a server that never ends its cursor. */
-	static final int MAX_PAGES = 100;
 
 	private ModernMcpToolAnnotations() {
 	}
@@ -81,23 +85,25 @@ public final class ModernMcpToolAnnotations {
 			Function<io.modelcontextprotocol.modern.McpSchema.Tool, String> toolName) {
 		Assert.notNull(client, "client must not be null");
 		Assert.notNull(toolName, "toolName must not be null");
+		// the same listing, all pages, that Spring AI's SyncModernMcpToolCallbackProvider builds
+		// its callbacks from
+		return index(client.listTools().skipCache().list().tools(), toolName);
+	}
+
+	/**
+	 * Indexes tool annotations by name. When two tools map to the same name, for example
+	 * {@code delete-x} and {@code delete_x} under a normalizing prefix, that name gets no
+	 * annotations, so a callback with it is gated: neither tool's hints can be trusted for it.
+	 */
+	static Map<String, McpSchema.@Nullable ToolAnnotations> index(
+			List<io.modelcontextprotocol.modern.McpSchema.Tool> tools,
+			Function<io.modelcontextprotocol.modern.McpSchema.Tool, String> toolName) {
 		Map<String, McpSchema.@Nullable ToolAnnotations> result = new HashMap<>();
-		String cursor = null;
-		for (int page = 0; page < MAX_PAGES; page++) {
-			McpSyncClient.ListSpec<io.modelcontextprotocol.modern.McpSchema.ListToolsResult> spec = client.tools();
-			if (cursor != null) {
-				spec = spec.cursor(cursor);
-			}
-			io.modelcontextprotocol.modern.McpSchema.ListToolsResult tools = spec.list();
-			for (io.modelcontextprotocol.modern.McpSchema.Tool tool : tools.tools()) {
-				result.put(toolName.apply(tool), toClassic(tool.annotations()));
-			}
-			cursor = tools.nextCursor();
-			if (cursor == null || cursor.isEmpty()) {
-				return result;
-			}
+		for (io.modelcontextprotocol.modern.McpSchema.Tool tool : tools) {
+			String name = toolName.apply(tool);
+			result.put(name, result.containsKey(name) ? null : toClassic(tool.annotations()));
 		}
-		throw new IllegalStateException("tools/list returned more than " + MAX_PAGES + " pages");
+		return result;
 	}
 
 	/**
