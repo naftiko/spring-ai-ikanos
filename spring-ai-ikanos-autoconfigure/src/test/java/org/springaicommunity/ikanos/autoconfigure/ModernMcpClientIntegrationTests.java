@@ -197,20 +197,20 @@ class ModernMcpClientIntegrationTests {
 	}
 
 	@Test
-	void approvalGateShouldMatchPrefixedToolNames() {
-		McpModernConnectionInfo info = new McpModernConnectionInfo("fleet", CLIENT_INFO);
-		McpModernToolNamePrefixGenerator names = McpModernToolNamePrefixGenerator.connectionPrefix();
-		ToolCallback[] prefixed = builder().toolNamePrefixGenerator(names).build().getToolCallbacks();
+	void approvalGateShouldGateByTheServerToolNameWhateverThePrefix() {
+		ToolCallback[] prefixed = builder().toolNamePrefixGenerator(McpModernToolNamePrefixGenerator.connectionPrefix())
+			.build()
+			.getToolCallbacks();
 
 		List<ToolCallback> gated = ToolApprovalGate.apply(
-				McpToolAnnotations.annotateAll(List.of(prefixed),
-						ModernMcpToolAnnotations.byToolName(this.client, tool -> names.prefixedToolName(info, tool))),
+				McpToolAnnotations.annotateAll(List.of(prefixed), ModernMcpToolAnnotations.byToolName(this.client)),
 				ToolApprovalMode.DENY_DESTRUCTIVE, null);
+		Map<String, ToolCallback> byName = byName(gated.toArray(ToolCallback[]::new));
 
-		assertThat(byName(gated.toArray(ToolCallback[]::new)).get("fleet_decommission_ship").call("{}"))
+		assertThat(byName.keySet()).containsExactlyInAnyOrder("fleet_list_ships", "fleet_decommission_ship");
+		assertThat(byName.get("fleet_decommission_ship").call("{}"))
 			.isEqualTo("Denied: " + ToolApprovalGate.DENY_DESTRUCTIVE_REASON);
-		assertThat(ToolApprovalGate.requiresApproval(byName(gated.toArray(ToolCallback[]::new)).get("fleet_list_ships")))
-			.isFalse();
+		assertThat(ToolApprovalGate.requiresApproval(byName.get("fleet_list_ships"))).isFalse();
 	}
 
 }

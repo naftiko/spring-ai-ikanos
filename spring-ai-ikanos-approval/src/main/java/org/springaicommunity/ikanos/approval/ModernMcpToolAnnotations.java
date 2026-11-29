@@ -19,7 +19,6 @@ package org.springaicommunity.ikanos.approval;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 
 import io.modelcontextprotocol.modern.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -45,9 +44,9 @@ import org.springframework.util.Assert;
  * </pre>
  *
  * <p>
- * The annotations are keyed by the name the callbacks expose. That is the server's tool name
- * with {@code McpModernToolNamePrefixGenerator.noPrefix()}; with another prefix generator, pass
- * the same naming to {@link #byToolName(McpSyncClient, Function)}.
+ * The annotations are keyed by the server's tool name, and {@code annotateAll} looks a callback
+ * up by the same name (its {@code getOriginalToolName()}), so a prefix generator such as
+ * {@code McpModernToolNamePrefixGenerator.connectionPrefix()} needs no special handling.
  *
  * <p>
  * The annotations are read when you call {@link #byToolName}. Spring AI's provider re-lists the
@@ -65,42 +64,24 @@ public final class ModernMcpToolAnnotations {
 	}
 
 	/**
-	 * The annotations of every tool the server lists, by the server's tool name.
+	 * The annotations of every tool the server lists, by the server's tool name. A name two
+	 * listed tools share gets no annotations, so a callback with it is gated: neither tool's
+	 * hints can be trusted for it.
 	 * @param client the modern MCP client connected to the server
 	 * @return the annotations by tool name; a {@code null} value for a tool that declares none
 	 */
 	public static Map<String, McpSchema.@Nullable ToolAnnotations> byToolName(McpSyncClient client) {
-		return byToolName(client, io.modelcontextprotocol.modern.McpSchema.Tool::name);
-	}
-
-	/**
-	 * The annotations of every tool the server lists, by the name the tool callbacks expose.
-	 * @param client the modern MCP client connected to the server
-	 * @param toolName the name a callback exposes for a server tool, for example
-	 * {@code tool -> prefixGenerator.prefixedToolName(connectionInfo, tool)}
-	 * @return the annotations by callback tool name; a {@code null} value for a tool that
-	 * declares none
-	 */
-	public static Map<String, McpSchema.@Nullable ToolAnnotations> byToolName(McpSyncClient client,
-			Function<io.modelcontextprotocol.modern.McpSchema.Tool, String> toolName) {
 		Assert.notNull(client, "client must not be null");
-		Assert.notNull(toolName, "toolName must not be null");
 		// the same listing, all pages, that Spring AI's SyncModernMcpToolCallbackProvider builds
 		// its callbacks from
-		return index(client.listTools().skipCache().list().tools(), toolName);
+		return index(client.listTools().skipCache().list().tools());
 	}
 
-	/**
-	 * Indexes tool annotations by name. When two tools map to the same name, for example
-	 * {@code delete-x} and {@code delete_x} under a normalizing prefix, that name gets no
-	 * annotations, so a callback with it is gated: neither tool's hints can be trusted for it.
-	 */
 	static Map<String, McpSchema.@Nullable ToolAnnotations> index(
-			List<io.modelcontextprotocol.modern.McpSchema.Tool> tools,
-			Function<io.modelcontextprotocol.modern.McpSchema.Tool, String> toolName) {
+			List<io.modelcontextprotocol.modern.McpSchema.Tool> tools) {
 		Map<String, McpSchema.@Nullable ToolAnnotations> result = new HashMap<>();
 		for (io.modelcontextprotocol.modern.McpSchema.Tool tool : tools) {
-			String name = toolName.apply(tool);
+			String name = tool.name();
 			result.put(name, result.containsKey(name) ? null : toClassic(tool.annotations()));
 		}
 		return result;
