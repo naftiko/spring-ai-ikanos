@@ -82,10 +82,10 @@ String answer = chatClient.prompt()
 
 - **Tool definitions** come from `McpToolUtils.createToolDefinition`, and successful results are serialized like `SyncMcpToolCallback` does, so a tool looks the same to the model in-JVM or over MCP.
 - **`isError` results** become a `ToolExecutionException` with the capability-authored content.
-- **Engine exceptions** are logged and replaced by a generic `Tool '<name>' failed` message, so upstream URLs or configuration never reach the model.
+- **Engine exceptions** are logged (through `System.Logger`, logger `io.ikanos.embedded.EmbeddedTool`; Spring Boot forwards it to your logging backend) and replaced by a generic `Tool '<name>' failed` message, so upstream URLs or configuration never reach the model.
 - **Duplicate tool names** across capabilities fail fast. Use `exposeNamespaces(...)` or `toolNamePrefix(...)`.
 - MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, ...) are available via `IkanosToolCallback.getToolAnnotations()`.
-- **Shared with the other Ikanos bridges.** Loading, the client lifecycle, the tool catalog, tool invocation and the error handling above are `io.ikanos:ikanos-embedded`'s, so a LangChain4j bridge behaves the same; this module adapts them to Spring AI. Both bridges run the conformance cases of `ikanos-embedded-tck` (`SpringAiBridgeConformanceTests` here).
+- **Shared with the other Ikanos bridges.** Loading, the client lifecycle, the tool catalog, tool invocation and the error handling above are `io.ikanos:ikanos-embedded`'s, so any bridge built on it (a LangChain4j one is planned) behaves the same; this module adapts them to Spring AI. Bridges run the conformance cases of `ikanos-embedded-tck` (`SpringAiBridgeConformanceTests` here).
 
 ## Approval gate
 
@@ -167,7 +167,7 @@ The imports matter: `McpSchema`, `McpClient` and `McpSyncClient` also exist in t
 
 ## Requirements
 
-Java 21+, Spring AI `2.1.x`, Spring Boot `4.2`, `io.ikanos:ikanos-engine` `1.0.0-beta10` or later. The build enforces a single `mcp-core` `2.x` on the classpath.
+Java 25 at runtime (the shared `ikanos-embedded` and `ikanos-tool-approval` classes are Java 25; the bridge itself compiles with release 21), Spring AI `2.1.x`, Spring Boot `4.2`, `io.ikanos:ikanos-engine` `1.0.0-beta10` or later. The build enforces a single `mcp-core` `2.x` on the classpath.
 
 `mvn verify` builds against `ikanos-engine` `1.0.0-beta10` from Maven Central.
 
