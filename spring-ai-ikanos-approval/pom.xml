@@ -23,6 +23,11 @@
             <groupId>io.modelcontextprotocol.sdk</groupId>
             <artifactId>mcp-core</artifactId>
         </dependency>
+        <!-- The gating rule and its messages, shared with the other framework bridges (no dependencies) -->
+        <dependency>
+            <groupId>io.ikanos</groupId>
+            <artifactId>ikanos-tool-approval</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

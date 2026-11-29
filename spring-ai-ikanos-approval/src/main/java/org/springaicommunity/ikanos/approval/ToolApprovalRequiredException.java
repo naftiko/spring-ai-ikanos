@@ -18,6 +18,8 @@ package org.springaicommunity.ikanos.approval;
 
 import java.util.List;
 
+import io.ikanos.approval.ToolApprovalMessages;
+
 /**
  * Thrown in {@link ToolApprovalMode#REQUIRE_HANDLER} mode when tools need approval but no
  * {@link ToolApprovalHandler} is available. Raised at configuration time, never per call.
@@ -29,9 +31,7 @@ public class ToolApprovalRequiredException extends IllegalStateException {
 	private final List<String> toolNames;
 
 	public ToolApprovalRequiredException(List<String> toolNames) {
-		super("No ToolApprovalHandler for tools that may be destructive: " + toolNames
-				+ ". MCP treats a tool as destructive unless it is annotated readOnlyHint=true or "
-				+ "destructiveHint=false.");
+		super(ToolApprovalMessages.missingHandler(toolNames));
 		this.toolNames = List.copyOf(toolNames);
 	}
 

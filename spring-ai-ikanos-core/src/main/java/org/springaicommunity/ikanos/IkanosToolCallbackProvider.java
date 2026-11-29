@@ -18,16 +18,12 @@ package org.springaicommunity.ikanos;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import io.ikanos.Capability;
-import io.ikanos.engine.exposes.ServerAdapter;
-import io.ikanos.engine.exposes.mcp.McpServerAdapter;
-import io.modelcontextprotocol.spec.McpSchema;
+import io.ikanos.embedded.EmbeddedToolCatalog;
 import org.jspecify.annotations.Nullable;
 import org.springaicommunity.ikanos.approval.ToolApprovalGate;
 import org.springaicommunity.ikanos.approval.ToolApprovalHandler;
@@ -42,8 +38,9 @@ import org.springframework.util.Assert;
  * blocks of one or more Ikanos capabilities as an {@link IkanosToolCallback}.
  *
  * <p>
- * The provider only reads the MCP server adapters built by the capability; it never starts them.
- * Starting the outbound client adapters is the job of {@link IkanosCapabilityLifecycle}.
+ * The tools come from an {@link EmbeddedToolCatalog}, which only reads the MCP server adapters
+ * built by the capability; it never starts them. Starting the outbound client adapters is the
+ * job of {@link IkanosCapabilityLifecycle}.
  *
  * <p>
  * Duplicate tool names across capabilities (after prefixing) fail fast with an
@@ -159,40 +156,15 @@ public final class IkanosToolCallbackProvider implements ToolCallbackProvider {
 		 * {@code REQUIRE_HANDLER} mode when a tool may be destructive and no handler is set
 		 */
 		public IkanosToolCallbackProvider build() {
-			Map<String, ToolCallback> byName = new LinkedHashMap<>();
-			Set<String> matchedNamespaces = new LinkedHashSet<>();
-
-			for (Capability capability : this.capabilities) {
-				for (ServerAdapter adapter : capability.getServerAdapters()) {
-					if (!(adapter instanceof McpServerAdapter mcp)) {
-						continue;
-					}
-					String namespace = mcp.getMcpServerSpec().getNamespace();
-					if (!this.namespaces.isEmpty() && !this.namespaces.contains(namespace)) {
-						continue;
-					}
-					matchedNamespaces.add(namespace);
-					ToolInvoker invoker = mcp.getToolHandler()::handleToolCall;
-					for (McpSchema.Tool tool : mcp.getTools()) {
-						String exposedName = this.toolNamePrefix + tool.name();
-						ToolCallback previous = byName.putIfAbsent(exposedName,
-								new IkanosToolCallback(invoker, tool, exposedName));
-						if (previous != null) {
-							throw new IllegalArgumentException("Duplicate Ikanos tool name '" + exposedName
-									+ "' (MCP namespace '" + namespace + "'). Use distinct tool names, "
-									+ "restrict exposeNamespaces, or set a toolNamePrefix.");
-						}
-					}
-				}
-			}
-
-			Set<String> unknown = new LinkedHashSet<>(this.namespaces);
-			unknown.removeAll(matchedNamespaces);
-			if (!unknown.isEmpty()) {
-				throw new IllegalArgumentException("No MCP expose found for namespace(s) " + unknown);
-			}
+			EmbeddedToolCatalog catalog = EmbeddedToolCatalog.builder()
+				.capabilities(this.capabilities)
+				.exposeNamespaces(this.namespaces)
+				.toolNamePrefix(this.toolNamePrefix)
+				.build();
+			List<ToolCallback> callbacks = new ArrayList<>();
+			catalog.tools().forEach((tool) -> callbacks.add(new IkanosToolCallback(tool)));
 			return new IkanosToolCallbackProvider(
-					ToolApprovalGate.apply(new ArrayList<>(byName.values()), this.approvalMode, this.approvalHandler));
+					ToolApprovalGate.apply(callbacks, this.approvalMode, this.approvalHandler));
 		}
 
 	}
