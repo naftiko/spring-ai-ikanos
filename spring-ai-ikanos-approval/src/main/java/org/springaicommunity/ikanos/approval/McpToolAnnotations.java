@@ -104,9 +104,10 @@ public final class McpToolAnnotations {
 	/**
 	 * Make every callback {@link ToolAnnotationsAware}, taking the annotations of those that do
 	 * not expose them from {@code annotationsByToolName}, keyed by callback tool name. Pass only
-	 * the callbacks of the server those annotations come from: a callback whose name is not in
-	 * the map is treated as declaring no annotations, so it is gated (MCP defaults:
-	 * destructive). Order is preserved. Feed the result to {@link ToolApprovalGate#apply}.
+	 * the callbacks of the server those annotations were read from: a callback from another
+	 * server whose name is in the map would take that server's hints and could run ungated. A
+	 * callback whose name is not in the map is treated as declaring no annotations, so it is
+	 * gated (MCP defaults: destructive). Order is preserved. Feed the result to {@link ToolApprovalGate#apply}.
 	 * @param callbacks the callbacks of one MCP server
 	 * @param annotationsByToolName the server's tool annotations by callback tool name, for
 	 * example from {@link ModernMcpToolAnnotations#byToolName}; values may be {@code null}
