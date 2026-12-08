@@ -68,7 +68,7 @@ class ApprovalWithToolSearchIntegrationTests {
 	@AfterEach
 	void tearDown() {
 		if (this.lifecycle != null) {
-			this.lifecycle.stop();
+			this.lifecycle.close();
 		}
 		this.fixture.close();
 	}

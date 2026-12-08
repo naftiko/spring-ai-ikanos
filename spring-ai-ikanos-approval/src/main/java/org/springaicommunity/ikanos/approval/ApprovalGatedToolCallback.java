@@ -16,6 +16,7 @@
 
 package org.springaicommunity.ikanos.approval;
 
+import io.ikanos.approval.ToolApprovalMessages;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -47,9 +48,7 @@ import org.springframework.util.StringUtils;
 public final class ApprovalGatedToolCallback implements ToolCallback, ToolAnnotationsAware {
 
 	/** Prefix of the tool result returned to the model on denial. */
-	public static final String DENIED_PREFIX = "Denied: ";
-
-	private static final String NO_REASON = "the tool call was not approved";
+	public static final String DENIED_PREFIX = ToolApprovalMessages.DENIED_PREFIX;
 
 	private static final Log logger = LogFactory.getLog(ApprovalGatedToolCallback.class);
 
@@ -118,11 +117,12 @@ public final class ApprovalGatedToolCallback implements ToolCallback, ToolAnnota
 		if (decision != null && decision.approved()) {
 			return (toolContext != null) ? this.delegate.call(toolInput, toolContext) : this.delegate.call(toolInput);
 		}
-		String reason = (decision != null && StringUtils.hasText(decision.reason())) ? decision.reason() : NO_REASON;
+		String reason = (decision != null && StringUtils.hasText(decision.reason())) ? decision.reason()
+				: ToolApprovalMessages.NO_REASON;
 		if (logger.isInfoEnabled()) {
 			logger.info("Tool '" + definition.name() + "' denied: " + reason);
 		}
-		return DENIED_PREFIX + reason;
+		return ToolApprovalMessages.denied(reason);
 	}
 
 	@Override

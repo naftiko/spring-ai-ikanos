@@ -27,6 +27,11 @@
             <groupId>io.ikanos</groupId>
             <artifactId>ikanos-engine</artifactId>
         </dependency>
+        <!-- Loading, client lifecycle, tool catalog and invocation shared with the other bridges -->
+        <dependency>
+            <groupId>io.ikanos</groupId>
+            <artifactId>ikanos-embedded</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springaicommunity</groupId>
             <artifactId>spring-ai-ikanos-approval</artifactId>
@@ -47,6 +52,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- The conformance cases every Ikanos bridge runs -->
+        <dependency>
+            <groupId>io.ikanos</groupId>
+            <artifactId>ikanos-embedded-tck</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
