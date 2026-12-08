@@ -167,11 +167,9 @@ The imports matter: `McpSchema`, `McpClient` and `McpSyncClient` also exist in t
 
 ## Requirements
 
-Java 25 at runtime (the shared `ikanos-embedded` and `ikanos-tool-approval` classes are Java 25; the bridge itself compiles with release 21), Spring AI `2.1.x`, Spring Boot `4.2`, `io.ikanos:ikanos-engine` `1.0.0-beta10` or later. The build enforces a single `mcp-core` `2.x` on the classpath.
+Java 25 at runtime (the shared `ikanos-embedded` and `ikanos-tool-approval` classes are Java 25; the bridge itself compiles with release 21), Spring AI `2.1.x`, Spring Boot `4.2`, `io.ikanos:ikanos-engine`, `ikanos-embedded` and `ikanos-tool-approval` from the first Ikanos release that contains the last two (`1.0.0-beta10` does not). The build enforces a single `mcp-core` `2.x` on the classpath.
 
-`mvn verify` builds against `ikanos-engine` `1.0.0-beta10` from Maven Central.
-
-To build against the engine's `main` branch, install it under any snapshot version and pass that version:
+`mvn verify` cannot resolve `ikanos-embedded` and `ikanos-tool-approval` from Maven Central until such a release exists, so build against the engine's `main` branch: install it under any snapshot version and pass that version:
 
 ```shell
 git clone https://github.com/naftiko/ikanos && cd ikanos
