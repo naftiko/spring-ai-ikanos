@@ -141,9 +141,9 @@ class ToolAuthorizationAutoConfigurationTests {
 
 	private static String yaml(int upstreamPort) {
 		return """
-				ikanos: "1.0.0-beta10"
+				ikanos: "1.0.0-beta11"
 				info:
-				  display: Fleet
+				  title: Fleet
 				  description: spring-ai-ikanos test capability
 				capability:
 				  consumes:

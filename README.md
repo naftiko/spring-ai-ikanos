@@ -152,7 +152,7 @@ The resolver must return claims the application validated, never anything the mo
 - A denial is **returned to the model** as the tool result (`Denied: <reason>`), as the approval gate does, and the tool does not run.
 - The requirement is the tool's, else its adapter's, as on a remote server. A tool with no requirement runs for any caller.
 - A capability with no `authorization` anywhere needs no resolver.
-- Requires an `ikanos-engine` that contains naftiko/ikanos#1127 (issue naftiko/ikanos#1126), not in `1.0.0-beta10`.
+- Requires `ikanos-engine` `1.0.0-beta11` or later, the first release with naftiko/ikanos#1127 (issue naftiko/ikanos#1126).
 
 ## Known limits
 
