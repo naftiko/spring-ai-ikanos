@@ -43,9 +43,9 @@ class ElicitInJvmIntegrationTests {
 	void setUp() throws Exception {
 		this.upstream = new RecordingUpstream();
 		Capability capability = RecordingUpstream.load("""
-				ikanos: "1.0.0-beta10"
+				ikanos: "1.0.0-beta11"
 				info:
-				  display: Elicit
+				  title: Elicit
 				  description: spring-ai-ikanos test capability
 				capability:
 				  consumes:
@@ -64,16 +64,16 @@ class ElicitInJvmIntegrationTests {
 				      confirm-then-decommission:
 				        description: Ask for confirmation, then decommission the ship.
 				        steps:
-				          confirm:
-				            type: elicit
-				            message: Decommission the ship?
-				            fields:
-				              confirmed:
-				                type: boolean
-				                description: Whether the ship is decommissioned
-				          decommission:
-				            type: call
-				            call: registry.decommission
+				        - name: confirm
+				          type: elicit
+				          message: Decommission the ship?
+				          fields:
+				            confirmed:
+				              type: boolean
+				              description: Whether the ship is decommissioned
+				        - name: decommission
+				          type: call
+				          what: registry.decommission
 				  exposes:
 				  - type: mcp
 				    address: localhost

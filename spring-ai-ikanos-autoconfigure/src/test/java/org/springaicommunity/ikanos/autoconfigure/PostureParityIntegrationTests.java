@@ -114,7 +114,8 @@ class PostureParityIntegrationTests {
 	/** One {@code 2026-07-28} JSON-RPC call, returning the {@code result} member. */
 	private Object rpc(String method, Map<String, Object> params, String name) throws Exception {
 		Map<String, Object> p = new LinkedHashMap<>(params);
-		p.put("_meta", Map.of("io.modelcontextprotocol/protocolVersion", PROTOCOL_VERSION));
+		p.put("_meta", Map.of("io.modelcontextprotocol/protocolVersion", PROTOCOL_VERSION,
+				"io.modelcontextprotocol/clientCapabilities", Map.of()));
 		Map<String, String> headers = new LinkedHashMap<>();
 		headers.put("MCP-Protocol-Version", PROTOCOL_VERSION);
 		headers.put("Mcp-Method", method);

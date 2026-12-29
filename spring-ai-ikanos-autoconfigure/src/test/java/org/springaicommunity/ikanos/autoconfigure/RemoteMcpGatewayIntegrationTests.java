@@ -107,7 +107,7 @@ class RemoteMcpGatewayIntegrationTests {
 		return """
 				ikanos: "1.0.0-beta8"
 				info:
-				  display: Fleet gateway
+				  title: Fleet gateway
 				  description: Governed access to a remote fleet MCP server
 				capability:
 				  consumes:
