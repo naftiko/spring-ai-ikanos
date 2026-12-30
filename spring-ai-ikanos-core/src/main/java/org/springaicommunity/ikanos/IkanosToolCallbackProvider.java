@@ -27,6 +27,7 @@ import java.util.Set;
 import io.ikanos.Capability;
 import io.ikanos.engine.exposes.ServerAdapter;
 import io.ikanos.engine.exposes.mcp.McpServerAdapter;
+import io.ikanos.spec.consumes.http.AuthenticationSpec;
 import io.ikanos.spec.exposes.AuthorizationSpec;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.apache.commons.logging.Log;
@@ -62,6 +63,19 @@ import org.springframework.util.Assert;
 public final class IkanosToolCallbackProvider implements ToolCallbackProvider {
 
 	private static final Log logger = LogFactory.getLog(IkanosToolCallbackProvider.class);
+
+	/**
+	 * The requirement of a tool with none of its own on an adapter that declares
+	 * {@code authentication}: any caller, no scope or claim. A remote server refuses such a call
+	 * without a validated token.
+	 */
+	private static final AuthorizationSpec AUTHENTICATED_CALLER = authenticatedCaller();
+
+	private static AuthorizationSpec authenticatedCaller() {
+		AuthorizationSpec requirement = new AuthorizationSpec();
+		requirement.setAccess(AuthorizationSpec.AUTHENTICATED);
+		return requirement;
+	}
 
 	private final ToolCallback[] toolCallbacks;
 
@@ -161,7 +175,8 @@ public final class IkanosToolCallbackProvider implements ToolCallbackProvider {
 		}
 
 		/**
-		 * How to treat tools whose capability declares an {@code authorization} requirement.
+		 * How to treat tools whose capability declares an {@code authorization} requirement, or
+		 * whose MCP adapter declares {@code authentication}.
 		 * Defaults to {@link ToolAuthorizationMode#ENFORCE}.
 		 * @param authorizationMode the mode
 		 * @return this builder
@@ -190,7 +205,8 @@ public final class IkanosToolCallbackProvider implements ToolCallbackProvider {
 		 * @throws org.springaicommunity.ikanos.approval.ToolApprovalRequiredException in
 		 * {@code REQUIRE_HANDLER} mode when a tool may be destructive and no handler is set
 		 * @throws IllegalStateException in {@link ToolAuthorizationMode#ENFORCE} mode when a tool
-		 * declares an {@code authorization} requirement and no caller claims resolver is set
+		 * declares an {@code authorization} requirement, or sits on an adapter that declares
+		 * {@code authentication}, and no caller claims resolver is set
 		 */
 		public IkanosToolCallbackProvider build() {
 			Map<String, ToolCallback> byName = new LinkedHashMap<>();
@@ -212,7 +228,7 @@ public final class IkanosToolCallbackProvider implements ToolCallbackProvider {
 						String exposedName = this.toolNamePrefix + tool.name();
 						// the tool's requirement, else its adapter's, found by the tool's name as the
 						// remote MCP transport finds it (a ref tool with no name takes its flow's name)
-						AuthorizationSpec requirement = mcp.requirementFor(tool.name());
+						AuthorizationSpec requirement = requirementFor(mcp, tool.name());
 						if (requirement != null) {
 							authorized.add(exposedName);
 						}
@@ -238,22 +254,43 @@ public final class IkanosToolCallbackProvider implements ToolCallbackProvider {
 		}
 
 		/**
-		 * Fail when tools declare a requirement that cannot be checked, or warn when checking is
-		 * turned off.
-		 * @param authorized the exposed names of the tools that declare a requirement
+		 * The requirement a call of the tool must meet, as on a remote server: its
+		 * {@code authorization}, else its adapter's; with neither, any caller when the adapter
+		 * declares {@code authentication}, since a remote server would refuse a call without a
+		 * validated token (the engine's {@code AccessControl.check} applies {@code authorization}
+		 * only, and leaves {@code authentication} to the embedding application).
+		 * @param mcp the tool's adapter
+		 * @param toolName the name the engine calls the tool by
+		 * @return the requirement, or {@code null} when any call, even with no caller, may proceed
+		 */
+		private static @Nullable AuthorizationSpec requirementFor(McpServerAdapter mcp, String toolName) {
+			AuthorizationSpec requirement = mcp.requirementFor(toolName);
+			AuthenticationSpec authentication = mcp.getMcpServerSpec().getAuthentication();
+			if (requirement == null && authentication != null && authentication.getType() != null) {
+				return AUTHENTICATED_CALLER;
+			}
+			return requirement;
+		}
+
+		/**
+		 * Fail when tools need a caller that cannot be found, or warn when checking is turned off.
+		 * @param authorized the exposed names of the tools with a requirement: an
+		 * {@code authorization} block, or an adapter that declares {@code authentication}
 		 */
 		private void checkAuthorization(Set<String> authorized) {
 			if (authorized.isEmpty()) {
 				return;
 			}
 			if (this.authorizationMode == ToolAuthorizationMode.NONE) {
-				logger.warn("Tool authorization is disabled (mode NONE): the authorization requirements of "
-						+ authorized + " are not checked; the application must authorize these calls");
+				logger.warn("Tool authorization is disabled (mode NONE): the authorization and authentication "
+						+ "requirements of " + authorized
+						+ " are not checked; the application must authorize these calls");
 			}
 			else if (this.callerClaimsResolver == null) {
-				throw new IllegalStateException("Tools " + authorized + " declare an authorization requirement, "
-						+ "but no IkanosCallerClaimsResolver is set to find the caller's claims. Set one, or set "
-						+ "ToolAuthorizationMode.NONE if the application authorizes these calls itself.");
+				throw new IllegalStateException("Tools " + authorized + " declare an authorization requirement "
+						+ "or sit on an adapter that declares authentication, but no IkanosCallerClaimsResolver "
+						+ "is set to find the caller's claims. Set one, or set ToolAuthorizationMode.NONE if the "
+						+ "application authorizes these calls itself.");
 			}
 		}
 

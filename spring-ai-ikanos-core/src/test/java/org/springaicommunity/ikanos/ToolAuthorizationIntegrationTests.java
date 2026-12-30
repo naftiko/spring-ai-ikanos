@@ -111,6 +111,23 @@ class ToolAuthorizationIntegrationTests {
 	}
 
 	@Test
+	void toolWithoutARequirementOnAnAuthenticatedAdapterIsDeniedWithNoCaller() {
+		String result = tool(provider(ToolAuthorizationMode.ENFORCE, context -> null), "who-am-i").call("{}");
+
+		assertThat(result).isEqualTo("Denied: No validated access token");
+		assertThat(this.userIds).isEmpty();
+	}
+
+	@Test
+	void toolOnAnAdapterWithoutAuthenticationRunsWithNoCallerAndNoResolver() throws IOException {
+		Capability open = load(OPEN_ADAPTER_YAML, this.upstream.getAddress().getPort());
+
+		tool(provider(open, ToolAuthorizationMode.ENFORCE, null), "list-ships").call("{}");
+
+		assertThat(this.userIds).hasSize(1);
+	}
+
+	@Test
 	void claimsCanComeFromTheToolContext() {
 		tool(provider(ToolAuthorizationMode.ENFORCE, IkanosCallerClaimsResolver.fromToolContext()), "decommission-ship")
 			.call("{}", new ToolContext(Map.of(IkanosCallerClaimsResolver.TOOL_CONTEXT_KEY, ADMIN)));
@@ -121,7 +138,7 @@ class ToolAuthorizationIntegrationTests {
 	@Test
 	void buildFailsWhenARequirementCannotBeChecked() {
 		assertThatIllegalStateException().isThrownBy(() -> provider(ToolAuthorizationMode.ENFORCE, null))
-			.withMessageContaining("[decommission-ship]")
+			.withMessageContaining("[decommission-ship, who-am-i]")
 			.withMessageContaining("IkanosCallerClaimsResolver");
 	}
 
@@ -215,6 +232,40 @@ class ToolAuthorizationIntegrationTests {
 			    - ref: ships.retire-ship
 			      authorization:
 			        scopes: ["fleet.admin"]
+			""";
+
+	/** An MCP adapter with no {@code authentication} and no {@code authorization}. */
+	private static final String OPEN_ADAPTER_YAML = """
+			ikanos: "1.0.0-beta11"
+			info:
+			  title: Open adapter
+			  description: spring-ai-ikanos test capability
+			capability:
+			  consumes:
+			  - namespace: registry
+			    type: http
+			    baseUri: "http://localhost:%d"
+			    resources:
+			      ships:
+			        path: /ships
+			        operations:
+			          list-ships:
+			            method: GET
+			  exposes:
+			  - type: mcp
+			    address: localhost
+			    port: 0
+			    namespace: open
+			    description: Open tools
+			    tools:
+			      list-ships:
+			        description: List the ships
+			        hints:
+			          readOnly: true
+			        call: registry.list-ships
+			        outputParameters:
+			        - type: boolean
+			          mapping: "$.ok"
 			""";
 
 	private static Capability load(int upstreamPort) throws IOException {

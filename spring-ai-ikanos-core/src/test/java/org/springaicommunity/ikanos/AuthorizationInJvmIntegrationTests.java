@@ -29,8 +29,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * In-JVM there is no HTTP request, so no OAuth2 caller: with no caller claims resolver, a tool
- * that reads the caller's claims (naftiko/ikanos#998, from {@code 1.0.0-beta10}) fails closed.
- * Authorization requirements are covered by {@code ToolAuthorizationIntegrationTests}.
+ * that reads the caller's claims (naftiko/ikanos#998, from {@code 1.0.0-beta10}) fails closed,
+ * even with the authorization check turned off. Authorization requirements, including the caller
+ * an adapter's {@code authentication} requires, are covered by
+ * {@code ToolAuthorizationIntegrationTests}.
  */
 class AuthorizationInJvmIntegrationTests {
 
@@ -85,6 +87,7 @@ class AuthorizationInJvmIntegrationTests {
 				""".formatted(this.upstream.port));
 		this.provider = IkanosToolCallbackProvider.builder()
 			.approvalMode(ToolApprovalMode.NONE)
+			.authorizationMode(ToolAuthorizationMode.NONE)
 			.capabilities(capability)
 			.build();
 	}

@@ -52,7 +52,7 @@ The tools are deliberately **not** added to every `ChatClient`: attach them wher
 | `spring.ai.ikanos.approval.mode` | `require-handler` | How tools that may be destructive are gated: `require-handler`, `deny-destructive` or `none` (see [Approval gate](#approval-gate)) |
 | `spring.ai.ikanos.authorization.mode` | `enforce` | Whether a tool's `authorization` requirement is checked against the caller's claims: `enforce` or `none` (see [Authorization](#authorization)) |
 
-Startup fails fast when no capability is configured, a location matches nothing, an `expose` namespace does not exist, two tools end up with the same name, a tool that may be destructive has no approval handler, or a tool declares an `authorization` requirement and nothing can find the caller's claims.
+Startup fails fast when no capability is configured, a location matches nothing, an `expose` namespace does not exist, two tools end up with the same name, a tool that may be destructive has no approval handler, or a tool needs a caller (an `authorization` requirement, or an MCP adapter that declares `authentication`) and nothing can find the caller's claims.
 
 Use `file:` locations when a capability uses relative `import`s: resources inside a jar are parsed from their stream and cannot resolve relative paths.
 
@@ -146,12 +146,13 @@ The resolver must return claims the application validated, never anything the mo
 
 | `spring.ai.ikanos.authorization.mode` | Without a resolver | With a resolver |
 |---|---|---|
-| `enforce` (default) | **Startup fails**, naming the tools that declare a requirement | Each call checked; no claims, or claims that fall short, are denied |
+| `enforce` (default) | **Startup fails**, naming the tools that need a caller | Each call checked; no claims, or claims that fall short, are denied |
 | `none` | No check (logged at `WARN`); `{{auth.claims...}}` templates fail closed | No check (logged at `WARN`); claims still reach templates |
 
 - A denial is **returned to the model** as the tool result (`Denied: <reason>`), as the approval gate does, and the tool does not run.
-- The requirement is the tool's, else its adapter's, as on a remote server. A tool with no requirement runs for any caller.
-- A capability with no `authorization` anywhere needs no resolver.
+- The requirement is the tool's, else its adapter's, as on a remote server.
+- A tool with no requirement needs a caller, with any claims, when its adapter declares `authentication`, since a remote server refuses a call without a validated token; on an adapter without `authentication`, it runs for any caller, even none. `access: anonymous` lets a tool run with no caller.
+- A capability with no `authorization` and no exposes `authentication` needs no resolver.
 - Requires `ikanos-engine` `1.0.0-beta11` or later, the first release with naftiko/ikanos#1127 (issue naftiko/ikanos#1126).
 
 ## Known limits

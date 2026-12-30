@@ -18,7 +18,8 @@ package org.springaicommunity.ikanos;
 
 /**
  * How the bridge treats a tool whose capability declares an {@code authorization} requirement
- * (scopes or claims the caller must hold), on the tool or on its MCP adapter.
+ * (scopes or claims the caller must hold), on the tool or on its MCP adapter, or whose MCP adapter
+ * declares {@code authentication} (any caller, as a remote server refuses a call without a token).
  *
  * <p>
  * On a remote Ikanos MCP server the requirement is checked against the validated access token.
@@ -30,7 +31,7 @@ public enum ToolAuthorizationMode {
 	/**
 	 * Check each call against the caller's claims; a call that falls short is denied and returned
 	 * to the model as {@code "Denied: <reason>"}, as is a call with no claims. Building the provider
-	 * fails, naming the tools, when a tool declares a requirement and no
+	 * fails, naming the tools, when a tool has a requirement and no
 	 * {@link IkanosCallerClaimsResolver} is set.
 	 */
 	ENFORCE,

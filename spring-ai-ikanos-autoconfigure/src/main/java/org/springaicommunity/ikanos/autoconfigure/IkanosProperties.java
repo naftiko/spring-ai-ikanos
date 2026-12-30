@@ -118,7 +118,8 @@ public class IkanosProperties {
 	public static class Authorization {
 
 		/**
-		 * How to treat tools that declare an authorization requirement. 'enforce' checks each call
+		 * How to treat tools that declare an authorization requirement, or whose MCP adapter
+		 * declares authentication (any caller). 'enforce' checks each call
 		 * against the caller's claims, found by the IkanosCallerClaimsResolver bean (provided with
 		 * a Spring Security resource server), and fails startup when there is none; 'none' disables
 		 * the check for applications that authorize tool calls themselves.

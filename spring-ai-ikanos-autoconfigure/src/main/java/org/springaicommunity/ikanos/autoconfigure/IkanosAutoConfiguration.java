@@ -54,7 +54,8 @@ import org.springframework.security.oauth2.server.resource.authentication.Abstra
  * {@link ToolApprovalHandler} bean is available.
  *
  * <p>
- * Tools whose capability declares an {@code authorization} requirement are checked according to
+ * Tools whose capability declares an {@code authorization} requirement, or whose MCP adapter
+ * declares {@code authentication}, are checked according to
  * {@code spring.ai.ikanos.authorization.mode}, against the claims of a single
  * {@link IkanosCallerClaimsResolver} bean. With a Spring Security resource server on the
  * classpath, a {@link SecurityContextCallerClaimsResolver} is provided. With the default
