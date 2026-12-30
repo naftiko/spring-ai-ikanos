@@ -84,6 +84,7 @@ String answer = chatClient.prompt()
 - **`isError` results** become a `ToolExecutionException` with the capability-authored content.
 - **Engine exceptions** are logged (through `System.Logger`, logger `io.ikanos.embedded.EmbeddedTool`; Spring Boot forwards it to your logging backend) and replaced by a generic `Tool '<name>' failed` message, so upstream URLs or configuration never reach the model.
 - **Duplicate tool names** across capabilities fail fast. Use `exposeNamespaces(...)` or `toolNamePrefix(...)`.
+- **App-only tools** (MCP Apps, `ui.visibility` without `model`) are not offered to the model: MCP Apps forbids it, and no app runs in the JVM.
 - MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, ...) are available via `IkanosToolCallback.getToolAnnotations()`.
 - **Shared with the other Ikanos bridges.** Loading, the client lifecycle, the tool catalog, tool invocation and the error handling above are `io.ikanos:ikanos-embedded`'s, so any bridge built on it (a LangChain4j one is planned) behaves the same; this module adapts them to Spring AI. Bridges run the conformance cases of `ikanos-embedded-tck` (`SpringAiBridgeConformanceTests` here).
 
