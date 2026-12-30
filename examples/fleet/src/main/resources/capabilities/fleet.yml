@@ -1,6 +1,6 @@
-ikanos: "1.0.0-beta8"
+ikanos: "1.0.0-beta11"
 info:
-  display: Fleet
+  title: Fleet
   description: Example capability bridged in-JVM by spring-ai-ikanos
 capability:
   consumes:

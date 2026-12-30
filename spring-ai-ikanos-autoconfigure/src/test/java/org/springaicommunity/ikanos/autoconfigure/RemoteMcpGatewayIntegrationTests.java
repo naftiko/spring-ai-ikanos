@@ -58,13 +58,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <ol>
  * <li><b>upstream API</b> — {@link FleetFixture}'s HTTP stub;</li>
  * <li><b>remote MCP server</b> — the fleet capability started as a real Ikanos MCP server
- * ({@code 2026-07-28} only);</li>
+ * ({@code 2026-07-28}, and {@code 2025-11-25} through {@code initialize});</li>
  * <li><b>gateway capability</b> — {@code consumes: type: mcp} against (2), re-exposing a curated
  * subset of its tools, loaded by {@link IkanosAutoConfiguration} and never served;</li>
  * <li><b>Spring AI</b> — a {@link ChatClient} with a scripted model calls the bridged tool.</li>
  * </ol>
- * Spring AI's own MCP client (MCP Java SDK 2.0.1, {@code 2025-11-25}) cannot connect to (2): see
- * {@code PostureParityIntegrationTests#sdk2ClientHandshakeIsRefusedByIkanosServer}.
+ * Spring AI's own MCP client can also connect to (2) directly: see
+ * {@code PostureParityIntegrationTests}.
  */
 class RemoteMcpGatewayIntegrationTests {
 
@@ -105,9 +105,9 @@ class RemoteMcpGatewayIntegrationTests {
 	 */
 	static String gatewayYaml(int remoteMcpPort, String discovery, String extraConsumedTool) {
 		return """
-				ikanos: "1.0.0-beta8"
+				ikanos: "1.0.0-beta11"
 				info:
-				  display: Fleet gateway
+				  title: Fleet gateway
 				  description: Governed access to a remote fleet MCP server
 				capability:
 				  consumes:

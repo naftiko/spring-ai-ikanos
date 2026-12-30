@@ -42,9 +42,9 @@ class AuthorizationInJvmIntegrationTests {
 	void setUp() throws Exception {
 		this.upstream = new RecordingUpstream();
 		Capability capability = RecordingUpstream.load("""
-				ikanos: "1.0.0-beta10"
+				ikanos: "1.0.0-beta11"
 				info:
-				  display: Authorization
+				  title: Authorization
 				  description: spring-ai-ikanos test capability
 				capability:
 				  consumes:

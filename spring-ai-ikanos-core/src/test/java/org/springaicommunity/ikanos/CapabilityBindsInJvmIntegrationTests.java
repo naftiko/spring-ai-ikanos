@@ -90,9 +90,9 @@ class CapabilityBindsInJvmIntegrationTests {
 
 	private String yaml(String capabilityHead) {
 		return """
-				ikanos: "1.0.0-beta10"
+				ikanos: "1.0.0-beta11"
 				info:
-				  display: Binds
+				  title: Binds
 				  description: spring-ai-ikanos test capability
 				%s  consumes:
 				  - namespace: upstream

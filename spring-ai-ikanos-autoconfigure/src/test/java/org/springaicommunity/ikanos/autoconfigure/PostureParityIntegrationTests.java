@@ -16,12 +16,7 @@
 
 package org.springaicommunity.ikanos.autoconfigure;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -29,8 +24,9 @@ import java.util.stream.Collectors;
 
 import io.ikanos.Capability;
 import io.ikanos.engine.exposes.mcp.McpServerAdapter;
-import io.modelcontextprotocol.json.McpJsonDefaults;
-import io.modelcontextprotocol.json.McpJsonMapper;
+import io.modelcontextprotocol.client.McpClient;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +36,9 @@ import org.springaicommunity.ikanos.IkanosCapabilityLifecycle;
 import org.springaicommunity.ikanos.IkanosToolCallbackProvider;
 import org.springaicommunity.ikanos.approval.ToolApprovalMode;
 
-import org.springframework.ai.mcp.McpToolUtils;
+import org.springframework.ai.mcp.McpToolNamePrefixGenerator;
+import org.springframework.ai.mcp.SyncMcpToolCallback;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.util.JsonHelper;
@@ -49,31 +47,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * E3 — "same YAML, two postures". The same capability is (a) served as a real Ikanos MCP server
- * over Streamable HTTP and (b) bridged in-JVM with {@link IkanosToolCallbackProvider}. The
- * model-facing {@link ToolDefinition}s and tool outputs must be identical.
+ * over Streamable HTTP and reached with Spring AI's classic {@link SyncMcpToolCallback}, and (b)
+ * bridged in-JVM with {@link IkanosToolCallbackProvider}. The model-facing
+ * {@link ToolDefinition}s and tool outputs must be identical.
  *
  * <p>
- * <strong>Why not {@code SyncMcpToolCallback}:</strong> the Ikanos server speaks only MCP
- * {@code 2026-07-28} (stateless, {@code Mcp-Method} header, protocol version in {@code _meta}),
- * while MCP Java SDK {@code 2.0.1} — used by Spring AI {@code 2.0.1} — speaks at most
- * {@code 2025-11-25} and starts with an {@code initialize} handshake, which the server rejects.
- * The remote side is therefore read over raw {@code 2026-07-28} HTTP, then converted exactly as
- * {@code SyncMcpToolCallback} does: {@code McpToolUtils.createToolDefinition(name, tool)} for the
- * definition and {@code new JsonHelper().toJson(result.content())} for a successful call.
+ * The classic MCP Java SDK 2.x client starts with an {@code initialize} handshake and speaks at
+ * most {@code 2025-11-25}. From {@code 1.0.0-beta11} the Ikanos server accepts it next to
+ * {@code 2026-07-28}, so the remote side goes through Spring AI's own callbacks instead of raw
+ * HTTP.
  */
 class PostureParityIntegrationTests {
 
-	private static final String PROTOCOL_VERSION = "2026-07-28";
+	private static final String CLASSIC_PROTOCOL_VERSION = "2025-11-25";
 
 	private static final JsonHelper json = new JsonHelper();
-
-	private static final McpJsonMapper mcpJson = McpJsonDefaults.getMapper();
-
-	private final HttpClient http = HttpClient.newHttpClient();
 
 	private FleetFixture fixture;
 
 	private Capability served;
+
+	private McpSyncClient client;
+
+	private McpSchema.InitializeResult handshake;
 
 	private IkanosCapabilityLifecycle inJvm;
 
@@ -81,9 +77,17 @@ class PostureParityIntegrationTests {
 	void setUp() throws Exception {
 		this.fixture = new FleetFixture();
 
-		// (a) remote posture: the capability started as a real MCP server
+		// (a) remote posture: the capability started as a real MCP server, reached with the
+		// classic MCP client
 		this.served = this.fixture.capability("fleet");
 		this.served.start();
+		this.client = McpClient
+			.sync(HttpClientStreamableHttpTransport.builder("http://localhost:" + this.fixture.mcpPort)
+				.endpoint("/mcp")
+				.build())
+			.clientInfo(new McpSchema.Implementation("posture-parity", "1.0.0"))
+			.build();
+		this.handshake = this.client.initialize();
 
 		// (b) in-JVM posture: a second, never-served instance of the same YAML
 		this.inJvm = new IkanosCapabilityLifecycle(List.of(this.fixture.capability("fleet")));
@@ -92,6 +96,9 @@ class PostureParityIntegrationTests {
 
 	@AfterEach
 	void tearDown() throws Exception {
+		if (this.client != null) {
+			this.client.closeGracefully();
+		}
 		if (this.inJvm != null) {
 			this.inJvm.stop();
 		}
@@ -101,57 +108,40 @@ class PostureParityIntegrationTests {
 		this.fixture.close();
 	}
 
-	private HttpResponse<String> post(Map<String, Object> body, Map<String, String> headers) throws Exception {
-		HttpRequest.Builder request = HttpRequest
-			.newBuilder(URI.create("http://localhost:" + this.fixture.mcpPort + "/mcp"))
-			.header("Content-Type", "application/json")
-			.header("Accept", "application/json, text/event-stream")
-			.POST(HttpRequest.BodyPublishers.ofString(json.toJson(body)));
-		headers.forEach(request::header);
-		return this.http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-	}
-
-	/** One {@code 2026-07-28} JSON-RPC call, returning the {@code result} member. */
-	private Object rpc(String method, Map<String, Object> params, String name) throws Exception {
-		Map<String, Object> p = new LinkedHashMap<>(params);
-		p.put("_meta", Map.of("io.modelcontextprotocol/protocolVersion", PROTOCOL_VERSION));
-		Map<String, String> headers = new LinkedHashMap<>();
-		headers.put("MCP-Protocol-Version", PROTOCOL_VERSION);
-		headers.put("Mcp-Method", method);
-		if (name != null) {
-			headers.put("Mcp-Name", name);
-		}
-		HttpResponse<String> response = post(Map.of("jsonrpc", "2.0", "id", "1", "method", method, "params", p),
-				headers);
-		assertThat(response.statusCode()).as(method + " -> " + response.body()).isEqualTo(200);
-		Map<String, Object> envelope = json.fromJsonToMap(response.body());
-		assertThat(envelope).as(method + " error").doesNotContainKey("error");
-		return envelope.get("result");
-	}
-
-	private List<McpSchema.Tool> remoteTools() throws Exception {
-		return mcpJson.convertValue(rpc("tools/list", Map.of(), null), McpSchema.ListToolsResult.class).tools();
+	private Map<String, ToolCallback> remoteCallbacks() {
+		return byName(SyncMcpToolCallbackProvider.builder()
+			.mcpClients(this.client)
+			.toolNamePrefixGenerator(McpToolNamePrefixGenerator.noPrefix())
+			.build()
+			.getToolCallbacks());
 	}
 
 	private Map<String, ToolCallback> inJvmCallbacks() {
-		return Arrays
-			.stream(IkanosToolCallbackProvider.builder().approvalMode(ToolApprovalMode.NONE)
-				.capabilities(this.inJvm.getCapabilities())
-				.build()
-				.getToolCallbacks())
+		return byName(IkanosToolCallbackProvider.builder()
+			.approvalMode(ToolApprovalMode.NONE)
+			.capabilities(this.inJvm.getCapabilities())
+			.build()
+			.getToolCallbacks());
+	}
+
+	private static Map<String, ToolCallback> byName(ToolCallback[] callbacks) {
+		return Arrays.stream(callbacks)
 			.collect(Collectors.toMap(tc -> tc.getToolDefinition().name(), Function.identity()));
 	}
 
 	@Test
-	void toolDefinitionsAreIdentical() throws Exception {
-		// what SyncMcpToolCallback would expose for each remote tool
-		Map<String, ToolDefinition> remote = remoteTools().stream()
-			.collect(Collectors.toMap(t -> t.name(), t -> McpToolUtils.createToolDefinition(t.name(), t)));
+	void classicClientHandshakeIsAcceptedByIkanosServer() {
+		assertThat(this.handshake.protocolVersion()).isEqualTo(CLASSIC_PROTOCOL_VERSION);
+	}
+
+	@Test
+	void toolDefinitionsAreIdentical() {
+		Map<String, ToolCallback> remote = remoteCallbacks();
 		Map<String, ToolCallback> local = inJvmCallbacks();
 
 		assertThat(local.keySet()).containsExactlyInAnyOrderElementsOf(remote.keySet());
 		for (String name : remote.keySet()) {
-			ToolDefinition r = remote.get(name);
+			ToolDefinition r = remote.get(name).getToolDefinition();
 			ToolDefinition l = local.get(name).getToolDefinition();
 			assertThat(l.name()).as(name + " name").isEqualTo(r.name());
 			assertThat(l.description()).as(name + " description").isEqualTo(r.description());
@@ -162,13 +152,8 @@ class PostureParityIntegrationTests {
 	}
 
 	@Test
-	void callOutputsAreIdentical() throws Exception {
-		McpSchema.CallToolResult result = mcpJson.convertValue(
-				rpc("tools/call", Map.of("name", "list-ships", "arguments", Map.of("status", "active")), "list-ships"),
-				McpSchema.CallToolResult.class);
-		assertThat(result.isError()).isNotEqualTo(Boolean.TRUE);
-		// what SyncMcpToolCallback.call returns on success
-		String remote = json.toJson(result.content());
+	void callOutputsAreIdentical() {
+		String remote = remoteCallbacks().get("list-ships").call("{\"status\":\"active\"}");
 
 		String local = inJvmCallbacks().get("list-ships").call("{\"status\":\"active\"}");
 
@@ -178,8 +163,10 @@ class PostureParityIntegrationTests {
 	}
 
 	@Test
-	void annotationsAreIdenticalOnBothSides() throws Exception {
-		Map<String, McpSchema.ToolAnnotations> remote = remoteTools().stream()
+	void annotationsAreIdenticalOnBothSides() {
+		Map<String, McpSchema.ToolAnnotations> remote = this.client.listTools()
+			.tools()
+			.stream()
 			.collect(Collectors.toMap(t -> t.name(), t -> t.annotations()));
 		McpServerAdapter adapter = (McpServerAdapter) this.inJvm.getCapabilities().get(0).getServerAdapters().get(0);
 		Map<String, McpSchema.ToolAnnotations> local = adapter.getTools()
@@ -188,22 +175,6 @@ class PostureParityIntegrationTests {
 
 		assertThat(local).isEqualTo(remote);
 		assertThat(local.get("decommission-ship").destructiveHint()).isTrue();
-	}
-
-	/**
-	 * Records the interop gap: the MCP Java SDK 2.0 client handshake ({@code initialize},
-	 * {@code 2025-11-25}) is refused by the Ikanos {@code 2026-07-28} server. When this starts
-	 * failing, switch E3 to {@code SyncMcpToolCallback}.
-	 */
-	@Test
-	void sdk2ClientHandshakeIsRefusedByIkanosServer() throws Exception {
-		HttpResponse<String> response = post(Map.of("jsonrpc", "2.0", "id", "1", "method", "initialize", "params",
-				Map.of("protocolVersion", "2025-11-25", "capabilities", Map.of(), "clientInfo",
-						Map.of("name", "probe", "version", "1"))),
-				Map.of());
-
-		assertThat(response.statusCode()).isEqualTo(400);
-		assertThat(response.body()).contains("Unsupported protocol version").contains(PROTOCOL_VERSION);
 	}
 
 }
