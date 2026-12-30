@@ -63,8 +63,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * subset of its tools, loaded by {@link IkanosAutoConfiguration} and never served;</li>
  * <li><b>Spring AI</b> — a {@link ChatClient} with a scripted model calls the bridged tool.</li>
  * </ol>
- * Spring AI's own MCP client can also connect to (2) directly: see
- * {@code PostureParityIntegrationTests}.
+ * Spring AI's MCP clients can also connect to (2) directly: see
+ * {@link ModernMcpClientIntegrationTests} and {@code PostureParityIntegrationTests}.
  */
 class RemoteMcpGatewayIntegrationTests {
 
