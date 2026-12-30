@@ -112,6 +112,53 @@ class McpToolAnnotationsTests {
 	}
 
 	@Test
+	void recognizesACallbackExposingAModernMcpTool() {
+		io.modelcontextprotocol.modern.McpSchema.Tool modern = io.modelcontextprotocol.modern.McpSchema.Tool
+			.builder("deleteFile", Map.of())
+			.annotations(io.modelcontextprotocol.modern.McpSchema.ToolAnnotations.builder()
+				.destructiveHint(true)
+				.build())
+			.build();
+
+		assertThat(McpToolAnnotations.adapt(new ModernToolExposingMcpTool(modern))).get()
+			.satisfies(cb -> assertThat(((ToolAnnotationsAware) cb).getToolAnnotations().destructiveHint()).isTrue());
+	}
+
+	@Test
+	void annotateAllTakesAnnotationsByToolNameAndGatesToolsItDoesNotKnow() {
+		ToolCallback read = new LegacyRemoteMcpTool("readFile");
+		ToolCallback delete = new LegacyRemoteMcpTool("deleteFile");
+		ToolCallback unknown = new LegacyRemoteMcpTool("moveFile");
+		Map<String, McpSchema.@Nullable ToolAnnotations> annotations = Map.of("readFile",
+				McpSchema.ToolAnnotations.builder().readOnlyHint(true).build(), "deleteFile",
+				McpSchema.ToolAnnotations.builder().destructiveHint(true).build());
+		List<String> reviewed = new ArrayList<>();
+
+		List<ToolCallback> gated = ToolApprovalGate.apply(
+				McpToolAnnotations.annotateAll(List.of(read, delete, unknown), annotations),
+				ToolApprovalMode.REQUIRE_HANDLER, request -> {
+					reviewed.add(request.toolName());
+					return ToolApprovalDecision.deny("ask first");
+				});
+
+		assertThat(gated.get(0).call("{}")).isEqualTo("ran");
+		assertThat(gated.get(1).call("{}")).isEqualTo("Denied: ask first");
+		assertThat(gated.get(2).call("{}")).as("a tool missing from the map is gated").isEqualTo("Denied: ask first");
+		assertThat(reviewed).containsExactly("deleteFile", "moveFile");
+	}
+
+	@Test
+	void annotateAllPrefersAnnotationsTheCallbackExposes() {
+		McpSchema.ToolAnnotations own = McpSchema.ToolAnnotations.builder().readOnlyHint(true).build();
+		RemoteMcpTool remote = new RemoteMcpTool(tool("readFile", own));
+
+		List<ToolCallback> annotated = McpToolAnnotations.annotateAll(List.of(remote), Map.of("readFile",
+				McpSchema.ToolAnnotations.builder().destructiveHint(true).build()));
+
+		assertThat(((ToolAnnotationsAware) annotated.get(0)).getToolAnnotations()).isSameAs(own);
+	}
+
+	@Test
 	void alreadyAwareCallbacksAreReturnedAsIs() {
 		ToolApprovalGateTests.AwareTool aware = new ToolApprovalGateTests.AwareTool("x", null);
 
@@ -223,6 +270,31 @@ class McpToolAnnotationsTests {
 		@Override
 		public String call(String toolInput) {
 			return "";
+		}
+
+	}
+
+	/** Stand-in for a modern Spring AI MCP callback exposing its modern tool. */
+	public static final class ModernToolExposingMcpTool implements ToolCallback {
+
+		private final io.modelcontextprotocol.modern.McpSchema.Tool tool;
+
+		ModernToolExposingMcpTool(io.modelcontextprotocol.modern.McpSchema.Tool tool) {
+			this.tool = tool;
+		}
+
+		public io.modelcontextprotocol.modern.McpSchema.Tool getTool() {
+			return this.tool;
+		}
+
+		@Override
+		public ToolDefinition getToolDefinition() {
+			return ToolDefinition.builder().name(this.tool.name()).description("").inputSchema("{}").build();
+		}
+
+		@Override
+		public String call(String toolInput) {
+			return "ran";
 		}
 
 	}
