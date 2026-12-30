@@ -114,9 +114,9 @@
                                         <exclude>io.modelcontextprotocol.sdk:mcp-core</exclude>
                                     </excludes>
                                     <includes>
-                                        <include>io.modelcontextprotocol.sdk:mcp-core:[2.0.0,3.0.0)</include>
+                                        <include>io.modelcontextprotocol.sdk:mcp-core:[2.2.0,3.0.0)</include>
                                     </includes>
-                                    <message>spring-ai-ikanos needs MCP Java SDK 2.x (shared McpSchema with Spring AI 2.0). Upgrade ikanos-engine to a version built on mcp-core 2.x.</message>
+                                    <message>spring-ai-ikanos needs MCP Java SDK 2.x (shared McpSchema with Spring AI 2.0), at least 2.2.0 for ikanos-engine 1.0.0-beta11. Pin io.modelcontextprotocol.sdk:mcp-core to 2.2.0 or a later 2.x.</message>
                                 </bannedDependencies>
                             </rules>
                         </configuration>

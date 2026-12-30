@@ -130,7 +130,9 @@ ToolApprovalHandler toolApprovalHandler() {
 
 ## Requirements
 
-Java 25+, Spring AI `2.0.x`, Spring Boot `4.0`/`4.1`, `io.ikanos:ikanos-engine` `1.0.0-beta11` or later. The build enforces a single `mcp-core` `2.x` on the classpath.
+Java 25+, Spring AI `2.0.x`, Spring Boot `4.0`/`4.1`, `io.ikanos:ikanos-engine` `1.0.0-beta11` or later, MCP Java SDK (`io.modelcontextprotocol.sdk:mcp-core`) `2.2.0` or a later `2.x`. The build enforces a single `mcp-core` on the classpath, in that range.
+
+Spring AI `2.0.x`'s `spring-ai-mcp` brings `mcp-core` `2.1.0`, which lacks the `io.modelcontextprotocol.modern` classes the engine needs. If your application also uses it (for example through `spring-ai-starter-mcp-client`), pin `mcp-core` `2.2.0` in its `<dependencyManagement>`.
 
 `mvn verify` builds against `ikanos-engine` `1.0.0-beta11` from Maven Central.
 
