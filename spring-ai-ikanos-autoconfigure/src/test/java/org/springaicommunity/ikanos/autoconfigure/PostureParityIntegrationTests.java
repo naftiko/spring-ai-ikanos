@@ -55,7 +55,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The classic MCP Java SDK 2.x client starts with an {@code initialize} handshake and speaks at
  * most {@code 2025-11-25}. From {@code 1.0.0-beta11} the Ikanos server accepts it next to
  * {@code 2026-07-28}, so the remote side goes through Spring AI's own callbacks instead of raw
- * HTTP.
+ * HTTP. Spring AI's modern client for {@code 2026-07-28} ({@code SyncModernMcpToolCallback}) is
+ * not verified against an Ikanos server yet (spring-ai-ikanos#8).
  */
 class PostureParityIntegrationTests {
 
