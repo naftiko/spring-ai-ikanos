@@ -85,7 +85,7 @@ String answer = chatClient.prompt()
 - **Engine exceptions** are logged and replaced by a generic `Tool '<name>' failed` message, so upstream URLs or configuration never reach the model.
 - **Duplicate tool names** across capabilities fail fast. Use `exposeNamespaces(...)` or `toolNamePrefix(...)`.
 - MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, ...) are available via `IkanosToolCallback.getToolAnnotations()`.
-- **Remote posture and `spring-ai-starter-mcp-client`.** From `ikanos-engine` `1.0.0-beta11`, an Ikanos MCP server speaks MCP `2026-07-28` (stateless, no `initialize`) and also accepts the `initialize` handshake of earlier clients at `2025-11-25`. Spring AI's MCP client (`SyncMcpToolCallback`, `AsyncMcpToolCallback`, MCP Java SDK `2.x`) therefore connects to an Ikanos server. Tool definitions and outputs are identical in both postures (verified through `SyncMcpToolCallback` in `PostureParityIntegrationTests`).
+- **Remote posture and `spring-ai-starter-mcp-client`.** From `ikanos-engine` `1.0.0-beta11`, an Ikanos MCP server speaks MCP `2026-07-28` (stateless, no `initialize`) and also accepts the `initialize` handshake of earlier clients at `2025-11-25`. Spring AI `2.1.0` ships MCP Java SDK `2.2.0`, whose separate client for `2026-07-28` (`io.modelcontextprotocol.modern`, used by Spring AI's `SyncModernMcpToolCallback`/`AsyncModernMcpToolCallback` in `org.springframework.ai.mcp.modern.client`) is the recommended way to connect to an Ikanos server; connecting it is not verified here yet ([#8](https://github.com/naftiko/spring-ai-ikanos/issues/8)). Spring AI's classic MCP client (`SyncMcpToolCallback`, `AsyncMcpToolCallback`) connects too, through that `2025-11-25` handshake. Tool definitions and outputs are identical in both postures (verified through `SyncMcpToolCallback` in `PostureParityIntegrationTests`).
 
 ## Approval gate
 
@@ -111,7 +111,7 @@ ToolApprovalHandler toolApprovalHandler() {
 - It runs synchronously on the tool-calling thread. A handler that waits for a human blocks that thread.
 - Hints are authored by the capability. The gate enforces the declared classification; it does not infer one. Tools derived from flows via `ref` are gated unless they declare `readOnly` or `destructive: false`.
 - The `spring-ai-ikanos-approval` module has no Ikanos dependency. Any `ToolCallback` implementing `ToolAnnotationsAware` can be gated with `ToolApprovalGate` or `ApprovalGatedToolCallbackProvider`.
-- **Remote MCP tools.** `McpToolAnnotations.adaptAll(...)` makes any callback that exposes its MCP tool annotations through `getToolAnnotations()` (or its whole `McpSchema.Tool` through `getTool()`) gateable. Spring AI's `SyncMcpToolCallback`/`AsyncMcpToolCallback` do not expose them yet; we propose adding `getToolAnnotations()` upstream. Until then, Spring AI MCP tools are passed through ungated:
+- **Remote MCP tools.** `McpToolAnnotations.adaptAll(...)` makes any callback that exposes its MCP tool annotations through `getToolAnnotations()` (or its whole `McpSchema.Tool` through `getTool()`) gateable. Spring AI's classic `SyncMcpToolCallback`/`AsyncMcpToolCallback` do not expose them yet; we propose adding `getToolAnnotations()` upstream. Spring AI's modern callbacks (`SyncModernMcpToolCallback`/`AsyncModernMcpToolCallback`) expose neither and use the separate `io.modelcontextprotocol.modern` schema, whose annotation types `McpToolAnnotations` does not recognize yet ([#8](https://github.com/naftiko/spring-ai-ikanos/issues/8)). Until then, Spring AI MCP tools are passed through ungated:
 
   ```java
   List<ToolCallback> gated = ToolApprovalGate.apply(
@@ -126,13 +126,9 @@ ToolApprovalHandler toolApprovalHandler() {
 - **Bindings resolve from environment variables** at capability construction, not from the Spring `Environment`.
 - **Classpath weight.** `ikanos-engine` `1.0.0-beta11` brings Restlet `3.0.0-m4` (a milestone, Jetty 12) and uses Jackson 3 like Spring Boot 4. A residual Jackson 2 remains for the engine's swagger-parser, Avro and json-structure dependencies; it lives in a different package and does not conflict. No server starts, and `opentelemetry-sdk` is not needed.
 
-- **Spring Boot 4.1: pin `json-path` `3.0.0`.** From `ikanos-engine` `1.0.0-beta8` (Jackson 3), output mappings need `Jackson3JsonNodeJsonProvider`, which only exists in `json-path` `3.0.0` and later. Spring Boot 4.1 manages `2.10.0`, so every tool with a `mapping:` fails on first call with `NoClassDefFoundError`. Your application must pin it: the `<json-path.version>3.0.0</json-path.version>` property with `spring-boot-starter-parent`, or a direct `com.jayway.jsonpath:json-path:3.0.0` entry in `<dependencyManagement>` when you import the `spring-boot-dependencies` BOM. The starter cannot do it for you: the application's Boot dependency management wins over the starter's.
-
 ## Requirements
 
-Java 25+, Spring AI `2.0.x`, Spring Boot `4.0`/`4.1`, `io.ikanos:ikanos-engine` `1.0.0-beta11` or later, MCP Java SDK (`io.modelcontextprotocol.sdk:mcp-core`) `2.2.0` or a later `2.x`. The build enforces a single `mcp-core` on the classpath, in that range.
-
-Spring AI `2.0.x`'s `spring-ai-mcp` brings `mcp-core` `2.1.0`, which lacks the `io.modelcontextprotocol.modern` classes the engine needs. If your application also uses it (for example through `spring-ai-starter-mcp-client`), pin `mcp-core` `2.2.0` in its `<dependencyManagement>`.
+Java 25+, Spring AI `2.1.x`, Spring Boot `4.2`, `io.ikanos:ikanos-engine` `1.0.0-beta11` or later, MCP Java SDK (`io.modelcontextprotocol.sdk:mcp-core`) `2.2.0` or a later `2.x`. The build enforces a single `mcp-core` on the classpath, in that range.
 
 `mvn verify` builds against `ikanos-engine` `1.0.0-beta11` from Maven Central.
 
