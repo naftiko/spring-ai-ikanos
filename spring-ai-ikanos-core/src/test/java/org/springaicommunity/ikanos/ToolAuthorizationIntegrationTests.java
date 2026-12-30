@@ -132,12 +132,29 @@ class ToolAuthorizationIntegrationTests {
 		assertThat(this.userIds).containsExactly("bob");
 	}
 
+	@Test
+	void refToolWithoutANameIsCheckedAgainstItsOwnRequirement() throws IOException {
+		Capability refTool = load(REF_TOOL_YAML, this.upstream.getAddress().getPort());
+
+		String denied = tool(provider(refTool, ToolAuthorizationMode.ENFORCE, context -> READER), "retire-ship")
+			.call("{}");
+		tool(provider(refTool, ToolAuthorizationMode.ENFORCE, context -> ADMIN), "retire-ship").call("{}");
+
+		assertThat(denied).startsWith("Denied: ").contains("fleet.admin");
+		assertThat(this.userIds).containsExactly("alice");
+	}
+
 	private IkanosToolCallbackProvider provider(ToolAuthorizationMode mode, IkanosCallerClaimsResolver resolver) {
+		return provider(this.capability, mode, resolver);
+	}
+
+	private static IkanosToolCallbackProvider provider(Capability capability, ToolAuthorizationMode mode,
+			IkanosCallerClaimsResolver resolver) {
 		return IkanosToolCallbackProvider.builder()
 			.approvalMode(ToolApprovalMode.NONE)
 			.authorizationMode(mode)
 			.callerClaimsResolver(resolver)
-			.capabilities(this.capability)
+			.capabilities(capability)
 			.build();
 	}
 
@@ -149,6 +166,56 @@ class ToolAuthorizationIntegrationTests {
 		}
 		throw new IllegalArgumentException("No tool " + name);
 	}
+
+	/**
+	 * A list-form tool with a {@code ref} and no {@code name}: its key in the adapter's map is
+	 * generated, and the tool takes its flow's name. Its own requirement is stricter than the
+	 * adapter's.
+	 */
+	private static final String REF_TOOL_YAML = """
+			ikanos: "1.0.0-beta11"
+			info:
+			  title: Authorization ref tool
+			  description: spring-ai-ikanos test capability
+			capability:
+			  consumes:
+			  - namespace: registry
+			    type: http
+			    baseUri: "http://localhost:%d"
+			    inputParameters:
+			      X-User-Id:
+			        in: header
+			        value: "{{auth.claims.sub}}"
+			    resources:
+			      ship:
+			        path: /ship
+			        operations:
+			          decommission:
+			            method: DELETE
+			  aggregates:
+			  - namespace: ships
+			    flows:
+			      retire-ship:
+			        description: Retire the ship
+			        call: registry.decommission
+			  exposes:
+			  - type: mcp
+			    address: localhost
+			    port: 0
+			    namespace: fleet
+			    description: Fleet tools
+			    authentication:
+			      type: oauth2
+			      authorizationServerUri: "http://localhost:1"
+			      resource: "http://localhost/mcp"
+			      scopes: ["fleet.read", "fleet.admin"]
+			    authorization:
+			      scopes: ["fleet.read"]
+			    tools:
+			    - ref: ships.retire-ship
+			      authorization:
+			        scopes: ["fleet.admin"]
+			""";
 
 	private static Capability load(int upstreamPort) throws IOException {
 		String yaml = """
@@ -198,10 +265,14 @@ class ToolAuthorizationIntegrationTests {
 				        outputParameters:
 				        - type: boolean
 				          mapping: "$.ok"
-				""".formatted(upstreamPort);
+				""";
+		return load(yaml, upstreamPort);
+	}
+
+	private static Capability load(String yaml, int upstreamPort) throws IOException {
 		Path file = Files.createTempFile("authorization-", ".yml");
 		try {
-			Files.writeString(file, yaml);
+			Files.writeString(file, yaml.formatted(upstreamPort));
 			return Capability.builder().loadFromFile(file).telemetry(false).build();
 		}
 		finally {

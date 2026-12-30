@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 import io.ikanos.Capability;
-import io.ikanos.engine.exposes.AccessControl;
 import io.ikanos.engine.exposes.ServerAdapter;
 import io.ikanos.engine.exposes.mcp.McpServerAdapter;
 import io.ikanos.spec.exposes.AuthorizationSpec;
@@ -211,9 +210,9 @@ public final class IkanosToolCallbackProvider implements ToolCallbackProvider {
 					ToolInvoker invoker = mcp.getToolHandler()::handleToolCall;
 					for (McpSchema.Tool tool : mcp.getTools()) {
 						String exposedName = this.toolNamePrefix + tool.name();
-						// the tool's requirement, else its adapter's, as the remote MCP transport picks it
-						AuthorizationSpec requirement = AccessControl.effective(mcp.getMcpServerSpec(),
-								mcp.getMcpServerSpec().getTools().get(tool.name()));
+						// the tool's requirement, else its adapter's, found by the tool's name as the
+						// remote MCP transport finds it (a ref tool with no name takes its flow's name)
+						AuthorizationSpec requirement = mcp.requirementFor(tool.name());
 						if (requirement != null) {
 							authorized.add(exposedName);
 						}
