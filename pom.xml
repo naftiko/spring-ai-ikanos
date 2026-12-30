@@ -74,6 +74,21 @@
                 <version>${ikanos.version}</version>
             </dependency>
             <dependency>
+                <groupId>io.ikanos</groupId>
+                <artifactId>ikanos-tool-approval</artifactId>
+                <version>${ikanos.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.ikanos</groupId>
+                <artifactId>ikanos-embedded</artifactId>
+                <version>${ikanos.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.ikanos</groupId>
+                <artifactId>ikanos-embedded-tck</artifactId>
+                <version>${ikanos.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>io.modelcontextprotocol.sdk</groupId>
                 <artifactId>mcp-core</artifactId>
                 <version>${mcp-core.version}</version>

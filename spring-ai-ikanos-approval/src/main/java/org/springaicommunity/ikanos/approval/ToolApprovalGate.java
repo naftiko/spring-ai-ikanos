@@ -19,6 +19,9 @@ package org.springaicommunity.ikanos.approval;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.ikanos.approval.ToolApprovalMessages;
+import io.ikanos.approval.ToolApprovalPolicy;
+import io.ikanos.approval.ToolHints;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -39,6 +42,10 @@ import org.springframework.util.Assert;
  * and are passed through untouched.
  *
  * <p>
+ * The rule itself is {@code ikanos-tool-approval}'s ({@link ToolApprovalPolicy}), shared with the
+ * other framework bridges.
+ *
+ * <p>
  * Annotations are hints authored by whoever wrote the tool. The gate enforces the declared
  * classification; it does not infer one. The MCP specification also warns against trusting
  * annotations from untrusted servers.
@@ -46,7 +53,7 @@ import org.springframework.util.Assert;
 public final class ToolApprovalGate {
 
 	/** Reason returned to the model in {@link ToolApprovalMode#DENY_DESTRUCTIVE} mode. */
-	public static final String DENY_DESTRUCTIVE_REASON = "destructive tools are disabled in this deployment";
+	public static final String DENY_DESTRUCTIVE_REASON = ToolApprovalMessages.DENY_DESTRUCTIVE_REASON;
 
 	private static final Log logger = LogFactory.getLog(ToolApprovalGate.class);
 
@@ -60,13 +67,9 @@ public final class ToolApprovalGate {
 	 * @return {@code false} only for tools declared read-only or non-destructive
 	 */
 	public static boolean requiresApproval(McpSchema.@Nullable ToolAnnotations annotations) {
-		if (annotations == null) {
-			return true;
-		}
-		if (Boolean.TRUE.equals(annotations.readOnlyHint())) {
-			return false;
-		}
-		return !Boolean.FALSE.equals(annotations.destructiveHint());
+		ToolHints hints = (annotations != null)
+				? new ToolHints(annotations.readOnlyHint(), annotations.destructiveHint()) : ToolHints.NONE;
+		return ToolApprovalPolicy.requiresApproval(hints);
 	}
 
 	/**
