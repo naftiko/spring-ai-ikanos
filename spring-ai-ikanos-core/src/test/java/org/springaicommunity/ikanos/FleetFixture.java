@@ -66,7 +66,7 @@ public final class FleetFixture implements AutoCloseable {
 
 	public String yaml(String namespace) {
 		return """
-				ikanos: "1.0.0-beta8"
+				ikanos: "1.0.0-beta11"
 				info:
 				  title: Fleet %1$s
 				  description: spring-ai-ikanos test capability

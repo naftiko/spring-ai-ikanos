@@ -105,7 +105,7 @@ class RemoteMcpGatewayIntegrationTests {
 	 */
 	static String gatewayYaml(int remoteMcpPort, String discovery, String extraConsumedTool) {
 		return """
-				ikanos: "1.0.0-beta8"
+				ikanos: "1.0.0-beta11"
 				info:
 				  title: Fleet gateway
 				  description: Governed access to a remote fleet MCP server

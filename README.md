@@ -11,7 +11,7 @@ Every tool declared in a capability's `exposes: type: mcp` block becomes a Sprin
 | Agent and tools share... | Use |
 |---|---|
 | Team, release cadence, deployment unit | **In-JVM** — this project |
-| Nothing (tools are shared or owned by another team) | **Remote MCP** — an Ikanos MCP server (see [Known limits](#known-limits) on client compatibility) |
+| Nothing (tools are shared or owned by another team) | **Remote MCP** — an Ikanos MCP server, which Spring AI's MCP client reaches (see [Behaviour](#behaviour)) |
 
 ## Quick start (Spring Boot)
 
@@ -85,6 +85,7 @@ String answer = chatClient.prompt()
 - **Engine exceptions** are logged and replaced by a generic `Tool '<name>' failed` message, so upstream URLs or configuration never reach the model.
 - **Duplicate tool names** across capabilities fail fast. Use `exposeNamespaces(...)` or `toolNamePrefix(...)`.
 - MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, ...) are available via `IkanosToolCallback.getToolAnnotations()`.
+- **Remote posture and `spring-ai-starter-mcp-client`.** From `ikanos-engine` `1.0.0-beta11`, an Ikanos MCP server speaks MCP `2026-07-28` (stateless, no `initialize`) and also accepts the `initialize` handshake of earlier clients at `2025-11-25`. Spring AI's MCP client (`SyncMcpToolCallback`, `AsyncMcpToolCallback`, MCP Java SDK `2.x`) therefore connects to an Ikanos server. Tool definitions and outputs are identical in both postures (verified through `SyncMcpToolCallback` in `PostureParityIntegrationTests`).
 
 ## Approval gate
 
@@ -124,7 +125,6 @@ ToolApprovalHandler toolApprovalHandler() {
 - **`ToolContext` is not propagated** to the engine yet.
 - **Bindings resolve from environment variables** at capability construction, not from the Spring `Environment`.
 - **Classpath weight.** `ikanos-engine` `1.0.0-beta11` brings Restlet `3.0.0-m4` (a milestone, Jetty 12) and uses Jackson 3 like Spring Boot 4. A residual Jackson 2 remains for the engine's swagger-parser, Avro and json-structure dependencies; it lives in a different package and does not conflict. No server starts, and `opentelemetry-sdk` is not needed.
-- **Remote posture and `spring-ai-starter-mcp-client`.** From `ikanos-engine` `1.0.0-beta11`, an Ikanos MCP server speaks MCP `2026-07-28` (stateless, no `initialize`) and also accepts the `initialize` handshake of earlier clients at `2025-11-25`. Spring AI's MCP client (`SyncMcpToolCallback`, `AsyncMcpToolCallback`, MCP Java SDK `2.x`) therefore connects to an Ikanos server. Tool definitions and outputs are identical in both postures (verified through `SyncMcpToolCallback` in `PostureParityIntegrationTests`).
 
 - **Spring Boot 4.1: pin `json-path` `3.0.0`.** From `ikanos-engine` `1.0.0-beta8` (Jackson 3), output mappings need `Jackson3JsonNodeJsonProvider`, which only exists in `json-path` `3.0.0` and later. Spring Boot 4.1 manages `2.10.0`, so every tool with a `mapping:` fails on first call with `NoClassDefFoundError`. Your application must pin it: the `<json-path.version>3.0.0</json-path.version>` property with `spring-boot-starter-parent`, or a direct `com.jayway.jsonpath:json-path:3.0.0` entry in `<dependencyManagement>` when you import the `spring-boot-dependencies` BOM. The starter cannot do it for you: the application's Boot dependency management wins over the starter's.
 
