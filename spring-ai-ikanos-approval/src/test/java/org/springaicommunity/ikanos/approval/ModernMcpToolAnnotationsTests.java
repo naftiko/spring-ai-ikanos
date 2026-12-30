@@ -63,21 +63,22 @@ class ModernMcpToolAnnotationsTests {
 	}
 
 	@Test
-	void indexShouldKeyAnnotationsByTheGivenName() {
+	void indexShouldKeyAnnotationsByTheServerToolName() {
 		Map<String, McpSchema.ToolAnnotations> index = ModernMcpToolAnnotations
-			.index(List.of(tool("list-ships", true), tool("decommission-ship", false)), t -> "fleet_" + t.name());
+			.index(List.of(tool("list-ships", true), tool("decommission-ship", false)));
 
-		assertThat(index).containsOnlyKeys("fleet_list-ships", "fleet_decommission-ship");
-		assertThat(index.get("fleet_list-ships").readOnlyHint()).isTrue();
+		assertThat(index).containsOnlyKeys("list-ships", "decommission-ship");
+		assertThat(index.get("list-ships").readOnlyHint()).isTrue();
+		assertThat(index.get("decommission-ship").destructiveHint()).isTrue();
 	}
 
 	@Test
 	void indexShouldGiveNoAnnotationsToANameTwoToolsShare() {
 		Map<String, McpSchema.ToolAnnotations> index = ModernMcpToolAnnotations
-			.index(List.of(tool("delete-x", true), tool("delete_x", false)), t -> t.name().replace('-', '_'));
+			.index(List.of(tool("delete-x", true), tool("delete-x", false)));
 
-		assertThat(index).containsKey("delete_x");
-		assertThat(index.get("delete_x")).as("neither tool's hints can be trusted for the shared name").isNull();
+		assertThat(index).containsKey("delete-x");
+		assertThat(index.get("delete-x")).as("neither tool's hints can be trusted for the shared name").isNull();
 	}
 
 	private static io.modelcontextprotocol.modern.McpSchema.Tool tool(String name, boolean readOnly) {

@@ -148,6 +148,65 @@ class McpToolAnnotationsTests {
 	}
 
 	@Test
+	void annotateAllLooksUpByTheOriginalToolNameWhenTheCallbackHasOne() {
+		ToolCallback delete = new PrefixedMcpTool("deleteFile");
+		ToolCallback read = new PrefixedMcpTool("readFile");
+		Map<String, McpSchema.@Nullable ToolAnnotations> annotations = Map.of("readFile",
+				McpSchema.ToolAnnotations.builder().readOnlyHint(true).build(), "deleteFile",
+				McpSchema.ToolAnnotations.builder().destructiveHint(true).build());
+
+		List<ToolCallback> annotated = McpToolAnnotations.annotateAll(List.of(delete, read), annotations);
+
+		assertThat(delete.getToolDefinition().name()).isEqualTo("fleet_deleteFile");
+		assertThat(ToolApprovalGate.requiresApproval(annotated.get(0))).isTrue();
+		assertThat(ToolApprovalGate.requiresApproval(annotated.get(1))).isFalse();
+	}
+
+	@Test
+	void annotateAllGatesACallbackWhoseOriginalNameIsNotInTheMap() {
+		ToolCallback unknown = new PrefixedMcpTool("moveFile");
+
+		List<ToolCallback> annotated = McpToolAnnotations.annotateAll(List.of(unknown),
+				Map.of("fleet_moveFile", McpSchema.ToolAnnotations.builder().readOnlyHint(true).build()));
+
+		assertThat(ToolApprovalGate.requiresApproval(annotated.get(0)))
+			.as("the prefixed name is not the server's name")
+			.isTrue();
+	}
+
+	/**
+	 * Every way a callback can lack a usable getOriginalToolName(): the lookup then uses the
+	 * definition's name. The definition name is prefixed ({@code fleet_x}), so the map entry keyed
+	 * by the server name {@code x} would only be found through the accessor.
+	 */
+	private static Map<String, ToolCallback> callbacksWithoutAUsableOriginalToolName() {
+		Map<String, ToolCallback> callbacks = new java.util.LinkedHashMap<>();
+		callbacks.put("no accessor", new ToolApprovalGateTests.PlainTool("fleet_x"));
+		callbacks.put("null name", new BadNameTool(NameMode.NULL));
+		callbacks.put("empty name", new BadNameTool(NameMode.EMPTY));
+		callbacks.put("throwing accessor", new BadNameTool(NameMode.THROWING));
+		callbacks.put("not a string", new NotAStringNameTool());
+		callbacks.put("static accessor", new StaticNameTool());
+		return callbacks;
+	}
+
+	@Test
+	void annotateAllFallsBackToTheDefinitionNameWhenTheOriginalToolNameIsUnusable() {
+		McpSchema.ToolAnnotations readOnly = McpSchema.ToolAnnotations.builder().readOnlyHint(true).build();
+
+		callbacksWithoutAUsableOriginalToolName().forEach((label, callback) -> {
+			assertThat(ToolApprovalGate.requiresApproval(
+					McpToolAnnotations.annotateAll(List.of(callback), Map.of("fleet_x", readOnly)).get(0)))
+				.as(label + ": the definition's name is looked up")
+				.isFalse();
+			assertThat(ToolApprovalGate
+				.requiresApproval(McpToolAnnotations.annotateAll(List.of(callback), Map.of("x", readOnly)).get(0)))
+				.as(label + ": the server name is not guessed from a prefix")
+				.isTrue();
+		});
+	}
+
+	@Test
 	void annotateAllPrefersAnnotationsTheCallbackExposes() {
 		McpSchema.ToolAnnotations own = McpSchema.ToolAnnotations.builder().readOnlyHint(true).build();
 		RemoteMcpTool remote = new RemoteMcpTool(tool("readFile", own));
@@ -295,6 +354,87 @@ class McpToolAnnotationsTests {
 		@Override
 		public String call(String toolInput) {
 			return "ran";
+		}
+
+	}
+
+	/** Stand-in for a Spring AI MCP callback whose tool name carries a connection prefix. */
+	public static final class PrefixedMcpTool implements ToolCallback {
+
+		private final String originalName;
+
+		PrefixedMcpTool(String originalName) {
+			this.originalName = originalName;
+		}
+
+		public String getOriginalToolName() {
+			return this.originalName;
+		}
+
+		@Override
+		public ToolDefinition getToolDefinition() {
+			return ToolDefinition.builder()
+				.name("fleet_" + this.originalName)
+				.description("")
+				.inputSchema("{}")
+				.build();
+		}
+
+		@Override
+		public String call(String toolInput) {
+			return "ran";
+		}
+
+	}
+
+	enum NameMode {
+
+		NULL, EMPTY, THROWING
+
+	}
+
+	/** A callback whose getOriginalToolName() returns null, an empty string, or throws. */
+	public static final class BadNameTool extends ToolApprovalGateTests.PlainTool {
+
+		private final NameMode mode;
+
+		BadNameTool(NameMode mode) {
+			super("fleet_x");
+			this.mode = mode;
+		}
+
+		public String getOriginalToolName() {
+			return switch (this.mode) {
+				case NULL -> null;
+				case EMPTY -> "";
+				case THROWING -> throw new IllegalStateException("no name");
+			};
+		}
+
+	}
+
+	/** A callback whose getOriginalToolName() is not a string. */
+	public static final class NotAStringNameTool extends ToolApprovalGateTests.PlainTool {
+
+		NotAStringNameTool() {
+			super("fleet_x");
+		}
+
+		public int getOriginalToolName() {
+			return 42;
+		}
+
+	}
+
+	/** A callback whose getOriginalToolName() is static. */
+	public static final class StaticNameTool extends ToolApprovalGateTests.PlainTool {
+
+		StaticNameTool() {
+			super("fleet_x");
+		}
+
+		public static String getOriginalToolName() {
+			return "x";
 		}
 
 	}
